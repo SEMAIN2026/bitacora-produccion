@@ -57,8 +57,8 @@ export default function Home() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [lists, setLists] = useState<Lists | null>(null)
   const [loading, setLoading] = useState(true)
-  const [filterOperador, setFilterOperador] = useState('all')
-  const [filterMaquina, setFilterMaquina] = useState('all')
+  const [filterOperador, setFilterOperador] = useState('')
+  const [filterMaquina, setFilterMaquina] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -122,8 +122,8 @@ export default function Home() {
 
   // Filter records
   const filteredRecords = records.filter(r => {
-    if (filterOperador !== 'all' && r.operador !== filterOperador) return false
-    if (filterMaquina !== 'all' && r.maquina !== filterMaquina) return false
+    if (filterOperador && !r.operador.toLowerCase().includes(filterOperador.toLowerCase())) return false
+    if (filterMaquina && !r.maquina.toLowerCase().includes(filterMaquina.toLowerCase())) return false
     if (searchTerm && !Object.values(r).some(v => String(v).toLowerCase().includes(searchTerm.toLowerCase()))) return false
     return true
   })
@@ -180,38 +180,23 @@ export default function Home() {
                     </div>
                     <div className="space-y-2">
                       <Label>Operador</Label>
-                      <Select value={form.operador} onValueChange={v => setForm({...form, operador: v})}>
-                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                        <SelectContent>{lists?.operadores.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                      </Select>
+                      <Input value={form.operador} onChange={e => setForm({...form, operador: e.target.value})} placeholder="Nombre del operador" />
                     </div>
                     <div className="space-y-2">
                       <Label>Máquina</Label>
-                      <Select value={form.maquina} onValueChange={v => setForm({...form, maquina: v})}>
-                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                        <SelectContent>{lists?.maquinas.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
-                      </Select>
+                      <Input value={form.maquina} onChange={e => setForm({...form, maquina: e.target.value})} placeholder="Nombre de la máquina" />
                     </div>
                     <div className="space-y-2">
                       <Label>Pieza / Programa</Label>
-                      <Select value={form.piezaPrograma} onValueChange={v => setForm({...form, piezaPrograma: v})}>
-                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                        <SelectContent>{lists?.piezas.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
-                      </Select>
+                      <Input value={form.piezaPrograma} onChange={e => setForm({...form, piezaPrograma: e.target.value})} placeholder="Nombre de la pieza" />
                     </div>
                     <div className="space-y-2">
                       <Label>Pedido de Venta</Label>
-                      <Select value={form.pedidoVenta} onValueChange={v => setForm({...form, pedidoVenta: v})}>
-                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                        <SelectContent>{lists?.pedidosVenta.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
-                      </Select>
+                      <Input value={form.pedidoVenta} onChange={e => setForm({...form, pedidoVenta: e.target.value})} placeholder="Ej: PV-2026-001" />
                     </div>
                     <div className="space-y-2">
                       <Label>Actividad</Label>
-                      <Select value={form.actividad} onValueChange={v => setForm({...form, actividad: v})}>
-                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                        <SelectContent>{lists?.actividades.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent>
-                      </Select>
+                      <Input value={form.actividad} onChange={e => setForm({...form, actividad: e.target.value})} placeholder="Tipo de actividad" />
                     </div>
                     <div className="space-y-2">
                       <Label>Piezas a Producir</Label>
@@ -251,10 +236,7 @@ export default function Home() {
                     </div>
                     <div className="space-y-2">
                       <Label>Motivo de Paro</Label>
-                      <Select value={form.motivoParo} onValueChange={v => setForm({...form, motivoParo: v})}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>{lists?.motivosParo.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
-                      </Select>
+                      <Input value={form.motivoParo} onChange={e => setForm({...form, motivoParo: e.target.value})} placeholder="Ej: Sin Inconveniente" />
                     </div>
                     <div className="space-y-2">
                       <Label>Tiempo Muerto (min)</Label>
@@ -440,23 +422,11 @@ export default function Home() {
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">Operador</Label>
-                    <Select value={filterOperador} onValueChange={setFilterOperador}>
-                      <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">Todos</SelectItem>
-                        {lists?.operadores.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    <Input placeholder="Filtrar operador..." value={filterOperador} onChange={e => setFilterOperador(e.target.value)} className="w-44" />
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">Máquina</Label>
-                    <Select value={filterMaquina} onValueChange={setFilterMaquina}>
-                      <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">Todas</SelectItem>
-                        {lists?.maquinas.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    <Input placeholder="Filtrar máquina..." value={filterMaquina} onChange={e => setFilterMaquina(e.target.value)} className="w-44" />
                   </div>
                 </div>
               </CardContent>

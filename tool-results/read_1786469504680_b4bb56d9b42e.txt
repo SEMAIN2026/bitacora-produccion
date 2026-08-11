@@ -1,0 +1,625 @@
+     1→'use client'
+     2→
+     3→import { useEffect, useState, useCallback } from 'react'
+     4→import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+     5→import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+     6→import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+     7→import { Badge } from '@/components/ui/badge'
+     8→import { Button } from '@/components/ui/button'
+     9→import { Input } from '@/components/ui/input'
+    10→import { Label } from '@/components/ui/label'
+    11→import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+    12→import { Textarea } from '@/components/ui/textarea'
+    13→import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+    14→import { Progress } from '@/components/ui/progress'
+    15→import { toast } from '@/hooks/use-toast'
+    16→import {
+    17→  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+    18→  LineChart, Line, PieChart, Pie, Cell, AreaChart, Area
+    19→} from 'recharts'
+    20→import {
+    21→  TrendingUp, TrendingDown, Clock, AlertTriangle, Package, Users,
+    22→  Wrench, Timer, FileText, Plus, Filter, Search, Activity,
+    23→  CheckCircle2, XCircle, RefreshCw
+    24→} from 'lucide-react'
+    25→
+    26→// Types
+    27→interface BitacoraRecord {
+    28→  id: string; fecha: string; dia: string; operador: string; maquina: string;
+    29→  piezaPrograma: string; pedidoVenta: string; actividad: string; fotoMaquina: string;
+    30→  piezasAProducir: number; piezasProducidas: number; piezasRechazadas: number;
+    31→  piezasRetrabajadas: number; piezasBuenas: number; piezasPendientes: number;
+    32→  setupMin: number; programacionMin: number; corridaMaquinaMin: number;
+    33→  cambioPiezaMin: number; retrabajoMin: number; motivoParo: string;
+    34→  tiempoMuertoMin: number; tiempoTotalMin: number; tiempoIdealMin: number;
+    35→  diferenciaMin: number; eficiencia: number; piezasHoraReal: number;
+    36→  piezasHoraIdeal: number; porcentajeScrap: number; observaciones: string;
+    37→}
+    38→
+    39→interface Stats {
+    40→  totalRegistros: number; eficienciaPromedio: number; totalPiezasProducidas: number;
+    41→  totalPiezasRechazadas: number; scrapPromedio: number; tiempoMuertoTotal: number;
+    42→  piezasPendientesTotal: number; byMaquina: { name: string; eficiencia: number; piezas: number }[];
+    43→  byOperador: { name: string; eficiencia: number; piezas: number }[];
+    44→  byDia: { dia: string; eficiencia: number; scrap: number }[];
+    45→  eficienciaTrend: { fecha: string; eficiencia: number }[];
+    46→}
+    47→
+    48→interface Lists {
+    49→  operadores: string[]; maquinas: string[]; piezas: string[];
+    50→  pedidosVenta: string[]; actividades: string[]; motivosParo: string[];
+    51→}
+    52→
+    53→const COLORS = ['#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899']
+    54→
+    55→export default function Home() {
+    56→  const [records, setRecords] = useState<BitacoraRecord[]>([])
+    57→  const [stats, setStats] = useState<Stats | null>(null)
+    58→  const [lists, setLists] = useState<Lists | null>(null)
+    59→  const [loading, setLoading] = useState(true)
+    60→  const [filterOperador, setFilterOperador] = useState('all')
+    61→  const [filterMaquina, setFilterMaquina] = useState('all')
+    62→  const [searchTerm, setSearchTerm] = useState('')
+    63→  const [dialogOpen, setDialogOpen] = useState(false)
+    64→  const [submitting, setSubmitting] = useState(false)
+    65→
+    66→  // Form state
+    67→  const [form, setForm] = useState({
+    68→    fecha: new Date().toISOString().split('T')[0],
+    69→    operador: '', maquina: '', piezaPrograma: '', pedidoVenta: '', actividad: '',
+    70→    piezasAProducir: 0, piezasProducidas: 0, piezasRechazadas: 0, piezasRetrabajadas: 0,
+    71→    setupMin: 0, programacionMin: 0, corridaMaquinaMin: 0, cambioPiezaMin: 0, retrabajoMin: 0,
+    72→    motivoParo: 'Sin Inconveniente', tiempoMuertoMin: 0, observaciones: '',
+    73→  })
+    74→
+    75→  const fetchData = useCallback(async () => {
+    76→    setLoading(true)
+    77→    try {
+    78→      const [recRes, statsRes, listsRes] = await Promise.all([
+    79→        fetch('/api/bitacora'), fetch('/api/stats'), fetch('/api/lists')
+    80→      ])
+    81→      if (recRes.ok) setRecords(await recRes.json())
+    82→      if (statsRes.ok) setStats(await statsRes.json())
+    83→      if (listsRes.ok) setLists(await listsRes.json())
+    84→    } catch (e) {
+    85→      console.error(e)
+    86→      toast({ title: 'Error', description: 'No se pudieron cargar los datos', variant: 'destructive' })
+    87→    } finally {
+    88→      setLoading(false)
+    89→    }
+    90→  }, [])
+    91→
+    92→  useEffect(() => { fetchData() }, [fetchData])
+    93→
+    94→  const handleSubmit = async () => {
+    95→    setSubmitting(true)
+    96→    try {
+    97→      const res = await fetch('/api/bitacora', {
+    98→        method: 'POST',
+    99→        headers: { 'Content-Type': 'application/json' },
+   100→        body: JSON.stringify({ ...form, fecha: new Date(form.fecha).toISOString() }),
+   101→      })
+   102→      if (res.ok) {
+   103→        toast({ title: 'Registro guardado', description: 'El registro se guardó exitosamente en la bitácora' })
+   104→        setDialogOpen(false)
+   105→        setForm({
+   106→          fecha: new Date().toISOString().split('T')[0], operador: '', maquina: '',
+   107→          piezaPrograma: '', pedidoVenta: '', actividad: '',
+   108→          piezasAProducir: 0, piezasProducidas: 0, piezasRechazadas: 0, piezasRetrabajadas: 0,
+   109→          setupMin: 0, programacionMin: 0, corridaMaquinaMin: 0, cambioPiezaMin: 0, retrabajoMin: 0,
+   110→          motivoParo: 'Sin Inconveniente', tiempoMuertoMin: 0, observaciones: '',
+   111→        })
+   112→        fetchData()
+   113→      } else {
+   114→        toast({ title: 'Error', description: 'No se pudo guardar el registro', variant: 'destructive' })
+   115→      }
+   116→    } catch {
+   117→      toast({ title: 'Error', description: 'Error de conexión', variant: 'destructive' })
+   118→    } finally {
+   119→      setSubmitting(false)
+   120→    }
+   121→  }
+   122→
+   123→  // Filter records
+   124→  const filteredRecords = records.filter(r => {
+   125→    if (filterOperador !== 'all' && r.operador !== filterOperador) return false
+   126→    if (filterMaquina !== 'all' && r.maquina !== filterMaquina) return false
+   127→    if (searchTerm && !Object.values(r).some(v => String(v).toLowerCase().includes(searchTerm.toLowerCase()))) return false
+   128→    return true
+   129→  })
+   130→
+   131→  const getEficienciaColor = (ef: number) => ef >= 0.9 ? 'text-emerald-600' : ef >= 0.75 ? 'text-amber-600' : 'text-red-600'
+   132→  const getEficienciaBg = (ef: number) => ef >= 0.9 ? 'bg-emerald-50 border-emerald-200' : ef >= 0.75 ? 'bg-amber-50 border-amber-200' : 'bg-red-50 border-red-200'
+   133→  const getScrapColor = (sc: number) => sc <= 0.01 ? 'text-emerald-600' : sc <= 0.03 ? 'text-amber-600' : 'text-red-600'
+   134→
+   135→  if (loading && !stats) {
+   136→    return (
+   137→      <div className="min-h-screen flex items-center justify-center">
+   138→        <div className="flex flex-col items-center gap-4">
+   139→          <RefreshCw className="h-8 w-8 animate-spin text-primary" />
+   140→          <p className="text-muted-foreground">Cargando datos de producción...</p>
+   141→        </div>
+   142→      </div>
+   143→    )
+   144→  }
+   145→
+   146→  return (
+   147→    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
+   148→      {/* Header */}
+   149→      <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
+   150→        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+   151→          <div className="flex items-center justify-between">
+   152→            <div className="flex items-center gap-3">
+   153→              <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center">
+   154→                <Activity className="h-6 w-6 text-white" />
+   155→              </div>
+   156→              <div>
+   157→                <h1 className="text-xl font-bold text-slate-900">Bitácora de Tiempos y Producción</h1>
+   158→                <p className="text-xs text-slate-500">Sistema de Monitoreo Manufacturing</p>
+   159→              </div>
+   160→            </div>
+   161→            <div className="flex items-center gap-2">
+   162→              <Button variant="outline" size="sm" onClick={fetchData} className="gap-1">
+   163→                <RefreshCw className="h-4 w-4" /> Actualizar
+   164→              </Button>
+   165→              <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+   166→                <DialogTrigger asChild>
+   167→                  <Button size="sm" className="gap-1 bg-emerald-600 hover:bg-emerald-700">
+   168→                    <Plus className="h-4 w-4" /> Nuevo Registro
+   169→                  </Button>
+   170→                </DialogTrigger>
+   171→                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+   172→                  <DialogHeader>
+   173→                    <DialogTitle>Registrar en Bitácora</DialogTitle>
+   174→                    <DialogDescription>Complete los datos del registro de producción</DialogDescription>
+   175→                  </DialogHeader>
+   176→                  <div className="grid grid-cols-2 gap-4 py-4">
+   177→                    <div className="space-y-2">
+   178→                      <Label>Fecha</Label>
+   179→                      <Input type="date" value={form.fecha} onChange={e => setForm({...form, fecha: e.target.value})} />
+   180→                    </div>
+   181→                    <div className="space-y-2">
+   182→                      <Label>Operador</Label>
+   183→                      <Select value={form.operador} onValueChange={v => setForm({...form, operador: v})}>
+   184→                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+   185→                        <SelectContent>{lists?.operadores.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+   186→                      </Select>
+   187→                    </div>
+   188→                    <div className="space-y-2">
+   189→                      <Label>Máquina</Label>
+   190→                      <Select value={form.maquina} onValueChange={v => setForm({...form, maquina: v})}>
+   191→                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+   192→                        <SelectContent>{lists?.maquinas.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+   193→                      </Select>
+   194→                    </div>
+   195→                    <div className="space-y-2">
+   196→                      <Label>Pieza / Programa</Label>
+   197→                      <Select value={form.piezaPrograma} onValueChange={v => setForm({...form, piezaPrograma: v})}>
+   198→                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+   199→                        <SelectContent>{lists?.piezas.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+   200→                      </Select>
+   201→                    </div>
+   202→                    <div className="space-y-2">
+   203→                      <Label>Pedido de Venta</Label>
+   204→                      <Select value={form.pedidoVenta} onValueChange={v => setForm({...form, pedidoVenta: v})}>
+   205→                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+   206→                        <SelectContent>{lists?.pedidosVenta.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+   207→                      </Select>
+   208→                    </div>
+   209→                    <div className="space-y-2">
+   210→                      <Label>Actividad</Label>
+   211→                      <Select value={form.actividad} onValueChange={v => setForm({...form, actividad: v})}>
+   212→                        <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+   213→                        <SelectContent>{lists?.actividades.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent>
+   214→                      </Select>
+   215→                    </div>
+   216→                    <div className="space-y-2">
+   217→                      <Label>Piezas a Producir</Label>
+   218→                      <Input type="number" value={form.piezasAProducir || ''} onChange={e => setForm({...form, piezasAProducir: Number(e.target.value)})} />
+   219→                    </div>
+   220→                    <div className="space-y-2">
+   221→                      <Label>Piezas Producidas</Label>
+   222→                      <Input type="number" value={form.piezasProducidas || ''} onChange={e => setForm({...form, piezasProducidas: Number(e.target.value)})} />
+   223→                    </div>
+   224→                    <div className="space-y-2">
+   225→                      <Label>Piezas Rechazadas (Scrap)</Label>
+   226→                      <Input type="number" value={form.piezasRechazadas || ''} onChange={e => setForm({...form, piezasRechazadas: Number(e.target.value)})} />
+   227→                    </div>
+   228→                    <div className="space-y-2">
+   229→                      <Label>Piezas Retrabajadas</Label>
+   230→                      <Input type="number" value={form.piezasRetrabajadas || ''} onChange={e => setForm({...form, piezasRetrabajadas: Number(e.target.value)})} />
+   231→                    </div>
+   232→                    <div className="space-y-2">
+   233→                      <Label>Setup (min)</Label>
+   234→                      <Input type="number" value={form.setupMin || ''} onChange={e => setForm({...form, setupMin: Number(e.target.value)})} />
+   235→                    </div>
+   236→                    <div className="space-y-2">
+   237→                      <Label>Programación (min)</Label>
+   238→                      <Input type="number" value={form.programacionMin || ''} onChange={e => setForm({...form, programacionMin: Number(e.target.value)})} />
+   239→                    </div>
+   240→                    <div className="space-y-2">
+   241→                      <Label>Corrida en Máquina (min)</Label>
+   242→                      <Input type="number" value={form.corridaMaquinaMin || ''} onChange={e => setForm({...form, corridaMaquinaMin: Number(e.target.value)})} />
+   243→                    </div>
+   244→                    <div className="space-y-2">
+   245→                      <Label>Cambio de Pieza (min)</Label>
+   246→                      <Input type="number" value={form.cambioPiezaMin || ''} onChange={e => setForm({...form, cambioPiezaMin: Number(e.target.value)})} />
+   247→                    </div>
+   248→                    <div className="space-y-2">
+   249→                      <Label>Retrabajo (min)</Label>
+   250→                      <Input type="number" value={form.retrabajoMin || ''} onChange={e => setForm({...form, retrabajoMin: Number(e.target.value)})} />
+   251→                    </div>
+   252→                    <div className="space-y-2">
+   253→                      <Label>Motivo de Paro</Label>
+   254→                      <Select value={form.motivoParo} onValueChange={v => setForm({...form, motivoParo: v})}>
+   255→                        <SelectTrigger><SelectValue /></SelectTrigger>
+   256→                        <SelectContent>{lists?.motivosParo.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+   257→                      </Select>
+   258→                    </div>
+   259→                    <div className="space-y-2">
+   260→                      <Label>Tiempo Muerto (min)</Label>
+   261→                      <Input type="number" value={form.tiempoMuertoMin || ''} onChange={e => setForm({...form, tiempoMuertoMin: Number(e.target.value)})} />
+   262→                    </div>
+   263→                    <div className="col-span-2 space-y-2">
+   264→                      <Label>Observaciones</Label>
+   265→                      <Textarea value={form.observaciones} onChange={e => setForm({...form, observaciones: e.target.value})} placeholder="Observaciones adicionales..." />
+   266→                    </div>
+   267→                  </div>
+   268→                  <DialogFooter>
+   269→                    <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button>
+   270→                    <Button onClick={handleSubmit} disabled={submitting} className="bg-emerald-600 hover:bg-emerald-700">
+   271→                      {submitting ? 'Guardando...' : 'Guardar Registro'}
+   272→                    </Button>
+   273→                  </DialogFooter>
+   274→                </DialogContent>
+   275→              </Dialog>
+   276→            </div>
+   277→          </div>
+   278→        </div>
+   279→      </header>
+   280→
+   281→      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+   282→        {/* KPI Cards */}
+   283→        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+   284→          <Card className="border-l-4 border-l-emerald-500">
+   285→            <CardContent className="p-4">
+   286→              <div className="flex items-center justify-between">
+   287→                <div>
+   288→                  <p className="text-xs text-muted-foreground font-medium">Eficiencia Promedio</p>
+   289→                  <p className={`text-2xl font-bold ${getEficienciaColor(stats?.eficienciaPromedio || 0)}`}>
+   290→                    {((stats?.eficienciaPromedio || 0) * 100).toFixed(1)}%
+   291→                  </p>
+   292→                </div>
+   293→                <TrendingUp className="h-8 w-8 text-emerald-500 opacity-60" />
+   294→              </div>
+   295→              <Progress value={(stats?.eficienciaPromedio || 0) * 100} className="mt-2 h-1.5" />
+   296→            </CardContent>
+   297→          </Card>
+   298→
+   299→          <Card className="border-l-4 border-l-teal-500">
+   300→            <CardContent className="p-4">
+   301→              <div className="flex items-center justify-between">
+   302→                <div>
+   303→                  <p className="text-xs text-muted-foreground font-medium">Piezas Producidas</p>
+   304→                  <p className="text-2xl font-bold text-teal-600">{stats?.totalPiezasProducidas || 0}</p>
+   305→                </div>
+   306→                <Package className="h-8 w-8 text-teal-500 opacity-60" />
+   307→              </div>
+   308→              <p className="text-xs text-muted-foreground mt-2">{stats?.piezasPendientesTotal || 0} pendientes</p>
+   309→            </CardContent>
+   310→          </Card>
+   311→
+   312→          <Card className="border-l-4 border-l-amber-500">
+   313→            <CardContent className="p-4">
+   314→              <div className="flex items-center justify-between">
+   315→                <div>
+   316→                  <p className="text-xs text-muted-foreground font-medium">% Scrap Promedio</p>
+   317→                  <p className={`text-2xl font-bold ${getScrapColor(stats?.scrapPromedio || 0)}`}>
+   318→                    {((stats?.scrapPromedio || 0) * 100).toFixed(2)}%
+   319→                  </p>
+   320→                </div>
+   321→                <AlertTriangle className="h-8 w-8 text-amber-500 opacity-60" />
+   322→              </div>
+   323→              <p className="text-xs text-muted-foreground mt-2">{stats?.totalPiezasRechazadas || 0} piezas rechazadas</p>
+   324→            </CardContent>
+   325→          </Card>
+   326→
+   327→          <Card className="border-l-4 border-l-red-500">
+   328→            <CardContent className="p-4">
+   329→              <div className="flex items-center justify-between">
+   330→                <div>
+   331→                  <p className="text-xs text-muted-foreground font-medium">Tiempo Muerto</p>
+   332→                  <p className="text-2xl font-bold text-red-600">{stats?.tiempoMuertoTotal || 0} min</p>
+   333→                </div>
+   334→                <Clock className="h-8 w-8 text-red-500 opacity-60" />
+   335→              </div>
+   336→              <p className="text-xs text-muted-foreground mt-2">{stats?.totalRegistros || 0} registros totales</p>
+   337→            </CardContent>
+   338→          </Card>
+   339→        </div>
+   340→
+   341→        {/* Charts Section */}
+   342→        <Tabs defaultValue="graficas" className="space-y-4">
+   343→          <TabsList className="grid w-full grid-cols-3">
+   344→            <TabsTrigger value="graficas" className="gap-1"><Activity className="h-4 w-4" /> Gráficas</TabsTrigger>
+   345→            <TabsTrigger value="bitacora" className="gap-1"><FileText className="h-4 w-4" /> Bitácora</TabsTrigger>
+   346→            <TabsTrigger value="detalles" className="gap-1"><Wrench className="h-4 w-4" /> Detalles</TabsTrigger>
+   347→          </TabsList>
+   348→
+   349→          <TabsContent value="graficas" className="space-y-4">
+   350→            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+   351→              {/* Efficiency by Machine */}
+   352→              <Card>
+   353→                <CardHeader className="pb-2">
+   354→                  <CardTitle className="text-sm">Eficiencia por Máquina</CardTitle>
+   355→                </CardHeader>
+   356→                <CardContent>
+   357→                  <ResponsiveContainer width="100%" height={250}>
+   358→                    <BarChart data={stats?.byMaquina || []}>
+   359→                      <CartesianGrid strokeDasharray="3 3" />
+   360→                      <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" height={60} />
+   361→                      <YAxis tick={{ fontSize: 10 }} domain={[0, 1]} tickFormatter={v => `${(v * 100).toFixed(0)}%`} />
+   362→                      <Tooltip formatter={(v: number) => `${(v * 100).toFixed(1)}%`} />
+   363→                      <Bar dataKey="eficiencia" name="Eficiencia" radius={[4, 4, 0, 0]}>
+   364→                        {(stats?.byMaquina || []).map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+   365→                      </Bar>
+   366→                    </BarChart>
+   367→                  </ResponsiveContainer>
+   368→                </CardContent>
+   369→              </Card>
+   370→
+   371→              {/* Production by Operator */}
+   372→              <Card>
+   373→                <CardHeader className="pb-2">
+   374→                  <CardTitle className="text-sm">Producción por Operador</CardTitle>
+   375→                </CardHeader>
+   376→                <CardContent>
+   377→                  <ResponsiveContainer width="100%" height={250}>
+   378→                    <BarChart data={stats?.byOperador || []}>
+   379→                      <CartesianGrid strokeDasharray="3 3" />
+   380→                      <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" height={60} />
+   381→                      <YAxis tick={{ fontSize: 10 }} />
+   382→                      <Tooltip />
+   383→                      <Bar dataKey="piezas" name="Piezas" fill="#10b981" radius={[4, 4, 0, 0]} />
+   384→                    </BarChart>
+   385→                  </ResponsiveContainer>
+   386→                </CardContent>
+   387→              </Card>
+   388→
+   389→              {/* Efficiency Trend */}
+   390→              <Card>
+   391→                <CardHeader className="pb-2">
+   392→                  <CardTitle className="text-sm">Tendencia de Eficiencia</CardTitle>
+   393→                </CardHeader>
+   394→                <CardContent>
+   395→                  <ResponsiveContainer width="100%" height={250}>
+   396→                    <AreaChart data={stats?.eficienciaTrend || []}>
+   397→                      <CartesianGrid strokeDasharray="3 3" />
+   398→                      <XAxis dataKey="fecha" tick={{ fontSize: 10 }} />
+   399→                      <YAxis tick={{ fontSize: 10 }} domain={[0, 1]} tickFormatter={v => `${(v * 100).toFixed(0)}%`} />
+   400→                      <Tooltip formatter={(v: number) => `${(v * 100).toFixed(1)}%`} />
+   401→                      <Area type="monotone" dataKey="eficiencia" name="Eficiencia" stroke="#10b981" fill="#10b98133" />
+   402→                    </AreaChart>
+   403→                  </ResponsiveContainer>
+   404→                </CardContent>
+   405→              </Card>
+   406→
+   407→              {/* Scrap by Day Pie Chart */}
+   408→              <Card>
+   409→                <CardHeader className="pb-2">
+   410→                  <CardTitle className="text-sm">Distribución de Eficiencia por Día</CardTitle>
+   411→                </CardHeader>
+   412→                <CardContent>
+   413→                  <ResponsiveContainer width="100%" height={250}>
+   414→                    <PieChart>
+   415→                      <Pie
+   416→                        data={stats?.byDia?.map(d => ({ name: d.dia, value: d.eficiencia })) || []}
+   417→                        cx="50%" cy="50%" outerRadius={80} dataKey="value" label={({ name, value }) => `${name}: ${(value * 100).toFixed(0)}%`}
+   418→                      >
+   419→                        {(stats?.byDia || []).map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+   420→                      </Pie>
+   421→                      <Tooltip formatter={(v: number) => `${(v * 100).toFixed(1)}%`} />
+   422→                    </PieChart>
+   423→                  </ResponsiveContainer>
+   424→                </CardContent>
+   425→              </Card>
+   426→            </div>
+   427→          </TabsContent>
+   428→
+   429→          <TabsContent value="bitacora" className="space-y-4">
+   430→            {/* Filters */}
+   431→            <Card>
+   432→              <CardContent className="p-4">
+   433→                <div className="flex flex-col sm:flex-row gap-3 items-end">
+   434→                  <div className="flex-1 space-y-1">
+   435→                    <Label className="text-xs">Buscar</Label>
+   436→                    <div className="relative">
+   437→                      <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+   438→                      <Input placeholder="Buscar en registros..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-8" />
+   439→                    </div>
+   440→                  </div>
+   441→                  <div className="space-y-1">
+   442→                    <Label className="text-xs">Operador</Label>
+   443→                    <Select value={filterOperador} onValueChange={setFilterOperador}>
+   444→                      <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+   445→                      <SelectContent>
+   446→                        <SelectItem value="all">Todos</SelectItem>
+   447→                        {lists?.operadores.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+   448→                      </SelectContent>
+   449→                    </Select>
+   450→                  </div>
+   451→                  <div className="space-y-1">
+   452→                    <Label className="text-xs">Máquina</Label>
+   453→                    <Select value={filterMaquina} onValueChange={setFilterMaquina}>
+   454→                      <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+   455→                      <SelectContent>
+   456→                        <SelectItem value="all">Todas</SelectItem>
+   457→                        {lists?.maquinas.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+   458→                      </SelectContent>
+   459→                    </Select>
+   460→                  </div>
+   461→                </div>
+   462→              </CardContent>
+   463→            </Card>
+   464→
+   465→            {/* Data Table */}
+   466→            <Card>
+   467→              <CardContent className="p-0">
+   468→                <div className="overflow-x-auto">
+   469→                  <Table>
+   470→                    <TableHeader>
+   471→                      <TableRow className="bg-slate-50">
+   472→                        <TableHead className="text-xs">Fecha</TableHead>
+   473→                        <TableHead className="text-xs">Operador</TableHead>
+   474→                        <TableHead className="text-xs">Máquina</TableHead>
+   475→                        <TableHead className="text-xs">Pieza</TableHead>
+   476→                        <TableHead className="text-xs text-center">Producidas</TableHead>
+   477→                        <TableHead className="text-xs text-center">Buenas</TableHead>
+   478→                        <TableHead className="text-xs text-center">Scrap</TableHead>
+   479→                        <TableHead className="text-xs text-center">Eficiencia</TableHead>
+   480→                        <TableHead className="text-xs text-center">Pzs/Hora</TableHead>
+   481→                        <TableHead className="text-xs">Motivo Paro</TableHead>
+   482→                        <TableHead className="text-xs text-center">T. Total</TableHead>
+   483→                      </TableRow>
+   484→                    </TableHeader>
+   485→                    <TableBody>
+   486→                      {filteredRecords.length === 0 ? (
+   487→                        <TableRow>
+   488→                          <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
+   489→                            No se encontraron registros
+   490→                          </TableCell>
+   491→                        </TableRow>
+   492→                      ) : filteredRecords.map(r => (
+   493→                        <TableRow key={r.id} className="hover:bg-slate-50/50">
+   494→                          <TableCell className="text-xs whitespace-nowrap">
+   495→                            {new Date(r.fecha).toLocaleDateString('es-MX')}
+   496→                          </TableCell>
+   497→                          <TableCell className="text-xs font-medium">{r.operador}</TableCell>
+   498→                          <TableCell className="text-xs">{r.maquina}</TableCell>
+   499→                          <TableCell className="text-xs max-w-32 truncate">{r.piezaPrograma}</TableCell>
+   500→                          <TableCell className="text-xs text-center">{r.piezasProducidas}</TableCell>
+   501→                          <TableCell className="text-xs text-center text-emerald-600 font-medium">{r.piezasBuenas}</TableCell>
+   502→                          <TableCell className="text-xs text-center">
+   503→                            {r.piezasRechazadas > 0 ? (
+   504→                              <Badge variant="destructive" className="text-[10px] px-1">{r.piezasRechazadas}</Badge>
+   505→                            ) : <span className="text-emerald-500">0</span>}
+   506→                          </TableCell>
+   507→                          <TableCell className="text-xs text-center">
+   508→                            <Badge variant="outline" className={`${getEficienciaBg(r.eficiencia)} text-[10px]`}>
+   509→                              {(r.eficiencia * 100).toFixed(1)}%
+   510→                            </Badge>
+   511→                          </TableCell>
+   512→                          <TableCell className="text-xs text-center">{r.piezasHoraReal.toFixed(1)}</TableCell>
+   513→                          <TableCell className="text-xs max-w-32 truncate">
+   514→                            {r.motivoParo === 'Sin Inconveniente' ? (
+   515→                              <Badge variant="outline" className="text-[10px] border-emerald-300 text-emerald-600">
+   516→                                <CheckCircle2 className="h-3 w-3 mr-1" /> OK
+   517→                              </Badge>
+   518→                            ) : (
+   519→                              <Badge variant="outline" className="text-[10px] border-amber-300 text-amber-600">
+   520→                                <AlertTriangle className="h-3 w-3 mr-1" /> {r.motivoParo}
+   521→                              </Badge>
+   522→                            )}
+   523→                          </TableCell>
+   524→                          <TableCell className="text-xs text-center font-medium">{r.tiempoTotalMin} min</TableCell>
+   525→                        </TableRow>
+   526→                      ))}
+   527→                    </TableBody>
+   528→                  </Table>
+   529→                </div>
+   530→              </CardContent>
+   531→            </Card>
+   532→          </TabsContent>
+   533→
+   534→          <TabsContent value="detalles" className="space-y-4">
+   535→            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+   536→              {/* Operator Performance */}
+   537→              <Card>
+   538→                <CardHeader>
+   539→                  <CardTitle className="text-sm flex items-center gap-2">
+   540→                    <Users className="h-4 w-4" /> Rendimiento por Operador
+   541→                  </CardTitle>
+   542→                </CardHeader>
+   543→                <CardContent className="space-y-3">
+   544→                  {(stats?.byOperador || []).sort((a, b) => b.eficiencia - a.eficiencia).map((op, i) => (
+   545→                    <div key={op.name} className="space-y-1">
+   546→                      <div className="flex items-center justify-between text-sm">
+   547→                        <span className="font-medium">{op.name}</span>
+   548→                        <span className={getEficienciaColor(op.eficiencia)}>{(op.eficiencia * 100).toFixed(1)}%</span>
+   549→                      </div>
+   550→                      <Progress value={op.eficiencia * 100} className="h-2" />
+   551→                      <p className="text-xs text-muted-foreground">{op.piezas} piezas producidas</p>
+   552→                    </div>
+   553→                  ))}
+   554→                </CardContent>
+   555→              </Card>
+   556→
+   557→              {/* Machine Performance */}
+   558→              <Card>
+   559→                <CardHeader>
+   560→                  <CardTitle className="text-sm flex items-center gap-2">
+   561→                    <Wrench className="h-4 w-4" /> Rendimiento por Máquina
+   562→                  </CardTitle>
+   563→                </CardHeader>
+   564→                <CardContent className="space-y-3">
+   565→                  {(stats?.byMaquina || []).sort((a, b) => b.eficiencia - a.eficiencia).map((m, i) => (
+   566→                    <div key={m.name} className="space-y-1">
+   567→                      <div className="flex items-center justify-between text-sm">
+   568→                        <span className="font-medium">{m.name}</span>
+   569→                        <span className={getEficienciaColor(m.eficiencia)}>{(m.eficiencia * 100).toFixed(1)}%</span>
+   570→                      </div>
+   571→                      <Progress value={m.eficiencia * 100} className="h-2" />
+   572→                      <p className="text-xs text-muted-foreground">{m.piezas} piezas producidas</p>
+   573→                    </div>
+   574→                  ))}
+   575→                </CardContent>
+   576→              </Card>
+   577→
+   578→              {/* Stop Reasons Summary */}
+   579→              <Card className="md:col-span-2">
+   580→                <CardHeader>
+   581→                  <CardTitle className="text-sm flex items-center gap-2">
+   582→                    <Timer className="h-4 w-4" /> Resumen de Tiempos y Paros
+   583→                  </CardTitle>
+   584→                </CardHeader>
+   585→                <CardContent>
+   586→                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+   587→                    {filteredRecords.reduce((acc, r) => {
+   588→                      if (!acc[r.motivoParo]) acc[r.motivoParo] = { count: 0, tiempo: 0 }
+   589→                      acc[r.motivoParo].count++
+   590→                      acc[r.motivoParo].tiempo += r.tiempoMuertoMin
+   591→                      return acc
+   592→                    }, {} as Record<string, { count: number; tiempo: number }>) &&
+   593→                      Object.entries(filteredRecords.reduce((acc, r) => {
+   594→                        if (!acc[r.motivoParo]) acc[r.motivoParo] = { count: 0, tiempo: 0 }
+   595→                        acc[r.motivoParo].count++
+   596→                        acc[r.motivoParo].tiempo += r.tiempoMuertoMin
+   597→                        return acc
+   598→                      }, {} as Record<string, { count: number; tiempo: number }>)).map(([motivo, data]) => (
+   599→                        <div key={motivo} className="text-center p-3 rounded-lg bg-slate-50 border">
+   600→                          <p className="text-xs font-medium text-slate-700">{motivo}</p>
+   601→                          <p className="text-lg font-bold text-slate-900">{data.count}</p>
+   602→                          <p className="text-xs text-muted-foreground">{data.tiempo} min muerto</p>
+   603→                        </div>
+   604→                      ))
+   605→                    }
+   606→                  </div>
+   607→                </CardContent>
+   608→              </Card>
+   609→            </div>
+   610→          </TabsContent>
+   611→        </Tabs>
+   612→      </main>
+   613→
+   614→      {/* Footer */}
+   615→      <footer className="border-t bg-white/80 mt-auto">
+   616→        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
+   617→          <p className="text-xs text-center text-muted-foreground">
+   618→            Bitácora de Tiempos y Producción &copy; {new Date().getFullYear()} — Sistema de Monitoreo Manufacturing
+   619→          </p>
+   620→        </div>
+   621→      </footer>
+   622→    </div>
+   623→  )
+   624→}
+   625→
