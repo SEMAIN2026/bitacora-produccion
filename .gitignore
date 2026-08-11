@@ -1,2 +1,15 @@
-skills/
 node_modules/
+.next/
+.env
+.env.local
+*.db
+*.db-journal
+dev.log
+server.log
+.zscripts/
+scripts/seed-turso.ts
+upload/
+download/README.md
+examples/
+tests/
+mini-services/

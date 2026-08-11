@@ -1,0 +1,79 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Bitacora {
+  id                   String   @id @default(cuid())
+  fecha                DateTime
+  dia                  String
+  operador             String
+  maquina              String
+  piezaPrograma        String
+  pedidoVenta          String
+  actividad            String
+  fotoMaquina          String   @default("N/A")
+  piezasAProducir     Int
+  piezasProducidas     Int
+  piezasRechazadas     Int
+  piezasRetrabajadas   Int
+  piezasBuenas         Int
+  piezasPendientes     Int
+  setupMin             Int
+  programacionMin      Int
+  corridaMaquinaMin    Int
+  cambioPiezaMin       Int
+  retrabajoMin         Int
+  motivoParo           String
+  tiempoMuertoMin      Int
+  tiempoTotalMin       Int
+  tiempoIdealMin       Int
+  diferenciaMin        Int
+  eficiencia           Float
+  piezasHoraReal       Float
+  piezasHoraIdeal      Float
+  porcentajeScrap      Float
+  observaciones        String   @default("")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model Operador {
+  id        String   @id @default(cuid())
+  nombre    String   @unique
+  createdAt DateTime @default(now())
+}
+
+model Maquina {
+  id        String   @id @default(cuid())
+  nombre    String   @unique
+  createdAt DateTime @default(now())
+}
+
+model Pieza {
+  id        String   @id @default(cuid())
+  nombre    String   @unique
+  createdAt DateTime @default(now())
+}
+
+model PedidoVenta {
+  id        String   @id @default(cuid())
+  codigo    String   @unique
+  createdAt DateTime @default(now())
+}
+
+model Actividad {
+  id        String   @id @default(cuid())
+  nombre    String   @unique
+  createdAt DateTime @default(now())
+}
+
+model MotivoParo {
+  id        String   @id @default(cuid())
+  nombre    String   @unique
+  createdAt DateTime @default(now())
+}
