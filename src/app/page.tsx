@@ -20,7 +20,9 @@ import {
 import {
   TrendingUp, TrendingDown, Clock, AlertTriangle, Package, Users,
   Wrench, Timer, FileText, Plus, Filter, Search, Activity,
-  CheckCircle2, XCircle, RefreshCw, Pencil, Trash2, Camera, ImagePlus, X, Eye
+  CheckCircle2, XCircle, RefreshCw, Pencil, Trash2, Camera, ImagePlus, X, Eye,
+  Calendar, Hash, PackageCheck, PackageX, RotateCcw, Settings, TimerReset,
+  AlertOctagon, ClockAlert, TrendingUp as TrendUp, Gauge, Layers, Info
 } from 'lucide-react'
 
 interface BitacoraRecord {
@@ -33,7 +35,7 @@ interface BitacoraRecord {
   tiempoMuertoMin: number; tiempoTotalMin: number; tiempoIdealMin: number;
   diferenciaMin: number; eficiencia: number; piezasHoraReal: number;
   piezasHoraIdeal: number; porcentajeScrap: number; observaciones: string;
-  fotoObservaciones?: string;
+  fotoObservaciones: string;
 }
 
 interface Stats {
@@ -71,14 +73,16 @@ export default function Home() {
   const [searchTerm, setSearchTerm] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
-  const [photoDialogOpen, setPhotoDialogOpen] = useState(false)
   const [photoViewerOpen, setPhotoViewerOpen] = useState(false)
   const [viewingPhoto, setViewingPhoto] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [form, setForm] = useState(emptyForm)
+  const [detailRecord, setDetailRecord] = useState<BitacoraRecord | null>(null)
+  const [detailOpen, setDetailOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const cameraInputRef = useRef<HTMLInputElement>(null)
 
   // Collect all unique values from records for autocomplete
   const allOperadores = [...new Set(records.map(r => r.operador).filter(Boolean))]
@@ -124,7 +128,14 @@ export default function Home() {
       }
       reader.onerror = () => { toast({ title: 'Error', description: 'No se pudo leer la imagen', variant: 'destructive' }) }
       reader.readAsDataURL(file)
+      // Reset input so the same file can be selected again
+      e.target.value = ''
     } catch { /* ignore */ }
+  }
+
+  const openDetail = (record: BitacoraRecord) => {
+    setDetailRecord(record)
+    setDetailOpen(true)
   }
 
   const handleSubmit = async () => {
@@ -134,7 +145,22 @@ export default function Home() {
     }
     setSubmitting(true)
     try {
-      const body = { ...form, fecha: form.fecha ? new Date(form.fecha).toISOString() : new Date().toISOString() }
+      // Ensure all numeric fields are proper numbers and fotoObservaciones is string
+      const safeForm = {
+        ...form,
+        piezasAProducir: Number(form.piezasAProducir) || 0,
+        piezasProducidas: Number(form.piezasProducidas) || 0,
+        piezasRechazadas: Number(form.piezasRechazadas) || 0,
+        piezasRetrabajadas: Number(form.piezasRetrabajadas) || 0,
+        setupMin: Number(form.setupMin) || 0,
+        programacionMin: Number(form.programacionMin) || 0,
+        corridaMaquinaMin: Number(form.corridaMaquinaMin) || 0,
+        cambioPiezaMin: Number(form.cambioPiezaMin) || 0,
+        retrabajoMin: Number(form.retrabajoMin) || 0,
+        tiempoMuertoMin: Number(form.tiempoMuertoMin) || 0,
+        fotoObservaciones: form.fotoObservaciones || '',
+      }
+      const body = { ...safeForm, fecha: form.fecha ? new Date(form.fecha + 'T12:00:00').toISOString() : new Date().toISOString() }
       let res: Response
 
       if (editingId) {
@@ -321,10 +347,14 @@ export default function Home() {
             </div>
             <div className="col-span-2 space-y-2">
               <Label className="flex items-center gap-2"><Camera className="h-4 w-4" /> Foto en Observaciones <span className="text-muted-foreground font-normal">(opcional)</span></Label>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 flex-wrap">
                 <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
+                <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhotoUpload} />
                 <Button type="button" variant="outline" size="sm" className="gap-1" onClick={() => fileInputRef.current?.click()}>
                   <ImagePlus className="h-4 w-4" /> Seleccionar Foto
+                </Button>
+                <Button type="button" variant="outline" size="sm" className="gap-1" onClick={() => cameraInputRef.current?.click()}>
+                  <Camera className="h-4 w-4" /> Abrir Cámara
                 </Button>
                 {form.fotoObservaciones && (
                   <div className="relative group">
@@ -381,6 +411,225 @@ export default function Home() {
               <img src={viewingPhoto} alt="Foto observaciones" className="max-h-[60vh] object-contain rounded-lg border" />
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Detail Modal */}
+      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Info className="h-5 w-5 text-emerald-600" /> Detalle de Partida
+            </DialogTitle>
+            <DialogDescription>
+              Información completa del registro de producción
+            </DialogDescription>
+          </DialogHeader>
+          {detailRecord && (() => {
+            const r = detailRecord
+            return (
+              <div className="space-y-4 py-2">
+                {/* Header info */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50">
+                    <Calendar className="h-4 w-4 text-slate-500" />
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Fecha</p>
+                      <p className="text-sm font-medium">{new Date(r.fecha).toLocaleDateString('es-MX', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50">
+                    <Users className="h-4 w-4 text-slate-500" />
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Operador</p>
+                      <p className="text-sm font-medium">{r.operador}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50">
+                    <Wrench className="h-4 w-4 text-slate-500" />
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Máquina</p>
+                      <p className="text-sm font-medium">{r.maquina}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50">
+                    <Layers className="h-4 w-4 text-slate-500" />
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Pieza / Programa</p>
+                      <p className="text-sm font-medium">{r.piezaPrograma}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50">
+                    <Hash className="h-4 w-4 text-slate-500" />
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Pedido de Venta</p>
+                      <p className="text-sm font-medium">{r.pedidoVenta}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50">
+                    <Settings className="h-4 w-4 text-slate-500" />
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Actividad</p>
+                      <p className="text-sm font-medium">{r.actividad}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Production quantities */}
+                <div>
+                  <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1"><Package className="h-3 w-3" /> Piezas</h4>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="text-center p-2 rounded-lg bg-blue-50 border border-blue-100">
+                      <p className="text-[10px] text-blue-600">A Producir</p>
+                      <p className="text-lg font-bold text-blue-700">{r.piezasAProducir}</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-emerald-50 border border-emerald-100">
+                      <p className="text-[10px] text-emerald-600">Producidas</p>
+                      <p className="text-lg font-bold text-emerald-700">{r.piezasProducidas}</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-emerald-50 border border-emerald-100">
+                      <p className="text-[10px] text-emerald-600">Buenas</p>
+                      <p className="text-lg font-bold text-emerald-700">{r.piezasBuenas}</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-red-50 border border-red-100">
+                      <p className="text-[10px] text-red-600">Rechazadas</p>
+                      <p className="text-lg font-bold text-red-700">{r.piezasRechazadas}</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-amber-50 border border-amber-100">
+                      <p className="text-[10px] text-amber-600">Retrabajadas</p>
+                      <p className="text-lg font-bold text-amber-700">{r.piezasRetrabajadas}</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-violet-50 border border-violet-100">
+                      <p className="text-[10px] text-violet-600">Pendientes</p>
+                      <p className="text-lg font-bold text-violet-700">{r.piezasPendientes}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Time breakdown */}
+                <div>
+                  <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1"><Timer className="h-3 w-3" /> Tiempos</h4>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="text-center p-2 rounded-lg bg-slate-50 border">
+                      <p className="text-[10px] text-slate-500">Setup</p>
+                      <p className="text-sm font-bold">{r.setupMin} min</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-slate-50 border">
+                      <p className="text-[10px] text-slate-500">Programación</p>
+                      <p className="text-sm font-bold">{r.programacionMin} min</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-slate-50 border">
+                      <p className="text-[10px] text-slate-500">Corrida Máquina</p>
+                      <p className="text-sm font-bold">{r.corridaMaquinaMin} min</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-slate-50 border">
+                      <p className="text-[10px] text-slate-500">Cambio Pieza</p>
+                      <p className="text-sm font-bold">{r.cambioPiezaMin} min</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-slate-50 border">
+                      <p className="text-[10px] text-slate-500">Retrabajo</p>
+                      <p className="text-sm font-bold">{r.retrabajoMin} min</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-red-50 border border-red-100">
+                      <p className="text-[10px] text-red-500">Tiempo Muerto</p>
+                      <p className="text-sm font-bold text-red-700">{r.tiempoMuertoMin} min</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Efficiency metrics */}
+                <div>
+                  <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1"><Gauge className="h-3 w-3" /> Eficiencia y Métricas</h4>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className={`p-3 rounded-lg border ${getEficienciaBg(r.eficiencia)}`}>
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs text-muted-foreground">Eficiencia</p>
+                        <p className={`text-xl font-bold ${getEficienciaColor(r.eficiencia)}`}>
+                          {(r.eficiencia * 100).toFixed(1)}%
+                        </p>
+                      </div>
+                      <Progress value={r.eficiencia * 100} className="mt-1 h-2" />
+                    </div>
+                    <div className={`p-3 rounded-lg border ${r.porcentajeScrap <= 0.01 ? 'bg-emerald-50 border-emerald-200' : r.porcentajeScrap <= 0.03 ? 'bg-amber-50 border-amber-200' : 'bg-red-50 border-red-200'}`}>
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs text-muted-foreground">% Scrap</p>
+                        <p className={`text-xl font-bold ${getScrapColor(r.porcentajeScrap)}`}>
+                          {(r.porcentajeScrap * 100).toFixed(2)}%
+                        </p>
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-lg bg-slate-50 border">
+                      <p className="text-xs text-muted-foreground">Pzas/Hora Real</p>
+                      <p className="text-lg font-bold">{r.piezasHoraReal.toFixed(1)}</p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-slate-50 border">
+                      <p className="text-xs text-muted-foreground">Pzas/Hora Ideal</p>
+                      <p className="text-lg font-bold">{r.piezasHoraIdeal.toFixed(1)}</p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-slate-50 border">
+                      <p className="text-xs text-muted-foreground">Tiempo Total</p>
+                      <p className="text-lg font-bold">{r.tiempoTotalMin} min</p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-slate-50 border">
+                      <p className="text-xs text-muted-foreground">Tiempo Ideal</p>
+                      <p className="text-lg font-bold">{r.tiempoIdealMin} min</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Motivo de paro */}
+                <div className="flex items-center gap-2 p-3 rounded-lg border">
+                  {r.motivoParo === 'Sin Inconveniente' ? (
+                    <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                  ) : (
+                    <AlertOctagon className="h-5 w-5 text-amber-500" />
+                  )}
+                  <div>
+                    <p className="text-[10px] text-muted-foreground">Motivo de Paro</p>
+                    <p className="text-sm font-medium">{r.motivoParo}</p>
+                  </div>
+                  {r.tiempoMuertoMin > 0 && (
+                    <span className="ml-auto text-xs text-red-500 font-medium">{r.tiempoMuertoMin} min muerto</span>
+                  )}
+                </div>
+
+                {/* Observations */}
+                {r.observaciones && (
+                  <div className="p-3 rounded-lg bg-slate-50 border">
+                    <p className="text-xs text-muted-foreground mb-1">Observaciones</p>
+                    <p className="text-sm whitespace-pre-wrap">{r.observaciones}</p>
+                  </div>
+                )}
+
+                {/* Photo */}
+                {r.fotoObservaciones && (
+                  <div className="p-3 rounded-lg bg-slate-50 border">
+                    <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1">
+                      <Camera className="h-3 w-3" /> Foto de Observaciones
+                    </p>
+                    <div className="flex justify-center">
+                      <img
+                        src={r.fotoObservaciones}
+                        alt="Foto observaciones"
+                        className="max-h-[40vh] object-contain rounded-lg border cursor-pointer hover:opacity-80 transition-opacity"
+                        onClick={() => { setViewingPhoto(r.fotoObservaciones); setPhotoViewerOpen(true); }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Action buttons */}
+                <div className="flex gap-2 pt-2">
+                  <Button variant="outline" className="flex-1 gap-1" onClick={() => { setDetailOpen(false); handleEdit(r); }}>
+                    <Pencil className="h-4 w-4" /> Editar
+                  </Button>
+                  <Button variant="outline" className="flex-1 gap-1 text-red-600 hover:bg-red-50" onClick={() => { setDetailOpen(false); setDeletingId(r.id); setDeleteDialogOpen(true); }}>
+                    <Trash2 className="h-4 w-4" /> Eliminar
+                  </Button>
+                </div>
+              </div>
+            )
+          })()}
         </DialogContent>
       </Dialog>
 
@@ -565,7 +814,7 @@ export default function Home() {
                           </TableCell>
                         </TableRow>
                       ) : filteredRecords.map(r => (
-                        <TableRow key={r.id} className="hover:bg-slate-50/50">
+                        <TableRow key={r.id} className="hover:bg-emerald-50/40 cursor-pointer" onClick={() => openDetail(r)}>
                           <TableCell className="text-xs whitespace-nowrap">
                             {new Date(r.fecha).toLocaleDateString('es-MX')}
                           </TableCell>
@@ -599,7 +848,7 @@ export default function Home() {
                           <TableCell className="text-xs text-center font-medium">{r.tiempoTotalMin} min</TableCell>
                           <TableCell className="text-xs text-center">
                             {r.fotoObservaciones ? (
-                              <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => { setViewingPhoto(r.fotoObservaciones!); setPhotoViewerOpen(true); }}>
+                              <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={(e) => { e.stopPropagation(); setViewingPhoto(r.fotoObservaciones); setPhotoViewerOpen(true); }}>
                                 <Eye className="h-4 w-4 text-emerald-600" />
                               </Button>
                             ) : (
@@ -607,7 +856,7 @@ export default function Home() {
                             )}
                           </TableCell>
                           <TableCell className="text-xs text-center">
-                            <div className="flex items-center justify-center gap-1">
+                            <div className="flex items-center justify-center gap-1" onClick={e => e.stopPropagation()}>
                               <Button variant="ghost" size="sm" className="h-6 w-6 p-0 hover:text-emerald-600" onClick={() => handleEdit(r)}>
                                 <Pencil className="h-3.5 w-3.5" />
                               </Button>

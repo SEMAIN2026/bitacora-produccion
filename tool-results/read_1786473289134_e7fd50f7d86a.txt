@@ -1,0 +1,701 @@
+     1→'use client'
+     2→
+     3→import { useEffect, useState, useCallback, useRef } from 'react'
+     4→import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+     5→import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+     6→import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+     7→import { Badge } from '@/components/ui/badge'
+     8→import { Button } from '@/components/ui/button'
+     9→import { Input } from '@/components/ui/input'
+    10→import { Label } from '@/components/ui/label'
+    11→import { Textarea } from '@/components/ui/textarea'
+    12→import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+    13→import { Progress } from '@/components/ui/progress'
+    14→import { toast } from '@/hooks/use-toast'
+    15→import { AutocompleteField } from '@/components/autocomplete-field'
+    16→import {
+    17→  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+    18→  LineChart, Line, PieChart, Pie, Cell, AreaChart, Area
+    19→} from 'recharts'
+    20→import {
+    21→  TrendingUp, TrendingDown, Clock, AlertTriangle, Package, Users,
+    22→  Wrench, Timer, FileText, Plus, Filter, Search, Activity,
+    23→  CheckCircle2, XCircle, RefreshCw, Pencil, Trash2, Camera, ImagePlus, X, Eye
+    24→} from 'lucide-react'
+    25→
+    26→interface BitacoraRecord {
+    27→  id: string; fecha: string; dia: string; operador: string; maquina: string;
+    28→  piezaPrograma: string; pedidoVenta: string; actividad: string; fotoMaquina: string;
+    29→  piezasAProducir: number; piezasProducidas: number; piezasRechazadas: number;
+    30→  piezasRetrabajadas: number; piezasBuenas: number; piezasPendientes: number;
+    31→  setupMin: number; programacionMin: number; corridaMaquinaMin: number;
+    32→  cambioPiezaMin: number; retrabajoMin: number; motivoParo: string;
+    33→  tiempoMuertoMin: number; tiempoTotalMin: number; tiempoIdealMin: number;
+    34→  diferenciaMin: number; eficiencia: number; piezasHoraReal: number;
+    35→  piezasHoraIdeal: number; porcentajeScrap: number; observaciones: string;
+    36→  fotoObservaciones?: string;
+    37→}
+    38→
+    39→interface Stats {
+    40→  totalRegistros: number; eficienciaPromedio: number; totalPiezasProducidas: number;
+    41→  totalPiezasRechazadas: number; scrapPromedio: number; tiempoMuertoTotal: number;
+    42→  piezasPendientesTotal: number; byMaquina: { name: string; eficiencia: number; piezas: number }[];
+    43→  byOperador: { name: string; eficiencia: number; piezas: number }[];
+    44→  byDia: { dia: string; eficiencia: number; scrap: number }[];
+    45→  eficienciaTrend: { fecha: string; eficiencia: number }[];
+    46→}
+    47→
+    48→interface Lists {
+    49→  operadores: string[]; maquinas: string[]; piezas: string[];
+    50→  pedidosVenta: string[]; actividades: string[]; motivosParo: string[];
+    51→}
+    52→
+    53→const COLORS = ['#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899']
+    54→
+    55→const emptyForm = {
+    56→  fecha: new Date().toISOString().split('T')[0],
+    57→  operador: '', maquina: '', piezaPrograma: '', pedidoVenta: '', actividad: '',
+    58→  piezasAProducir: 0, piezasProducidas: 0, piezasRechazadas: 0, piezasRetrabajadas: 0,
+    59→  setupMin: 0, programacionMin: 0, corridaMaquinaMin: 0, cambioPiezaMin: 0, retrabajoMin: 0,
+    60→  motivoParo: 'Sin Inconveniente', tiempoMuertoMin: 0, observaciones: '',
+    61→  fotoObservaciones: '',
+    62→}
+    63→
+    64→export default function Home() {
+    65→  const [records, setRecords] = useState<BitacoraRecord[]>([])
+    66→  const [stats, setStats] = useState<Stats | null>(null)
+    67→  const [lists, setLists] = useState<Lists | null>(null)
+    68→  const [loading, setLoading] = useState(true)
+    69→  const [filterOperador, setFilterOperador] = useState('')
+    70→  const [filterMaquina, setFilterMaquina] = useState('')
+    71→  const [searchTerm, setSearchTerm] = useState('')
+    72→  const [dialogOpen, setDialogOpen] = useState(false)
+    73→  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+    74→  const [photoDialogOpen, setPhotoDialogOpen] = useState(false)
+    75→  const [photoViewerOpen, setPhotoViewerOpen] = useState(false)
+    76→  const [viewingPhoto, setViewingPhoto] = useState('')
+    77→  const [submitting, setSubmitting] = useState(false)
+    78→  const [editingId, setEditingId] = useState<string | null>(null)
+    79→  const [deletingId, setDeletingId] = useState<string | null>(null)
+    80→  const [form, setForm] = useState(emptyForm)
+    81→  const fileInputRef = useRef<HTMLInputElement>(null)
+    82→
+    83→  // Collect all unique values from records for autocomplete
+    84→  const allOperadores = [...new Set(records.map(r => r.operador).filter(Boolean))]
+    85→  const allMaquinas = [...new Set(records.map(r => r.maquina).filter(Boolean))]
+    86→  const allPiezas = [...new Set(records.map(r => r.piezaPrograma).filter(Boolean))]
+    87→  const allPVs = [...new Set(records.map(r => r.pedidoVenta).filter(Boolean))]
+    88→  const allActividades = [...new Set(records.map(r => r.actividad).filter(Boolean))]
+    89→  const allMotivos = [...new Set(records.map(r => r.motivoParo).filter(Boolean))]
+    90→
+    91→  const fetchData = useCallback(async () => {
+    92→    setLoading(true)
+    93→    try {
+    94→      const [recRes, statsRes, listsRes] = await Promise.all([
+    95→        fetch('/api/bitacora'), fetch('/api/stats'), fetch('/api/lists')
+    96→      ])
+    97→      if (recRes.ok) setRecords(await recRes.json())
+    98→      if (statsRes.ok) setStats(await statsRes.json())
+    99→      if (listsRes.ok) setLists(await listsRes.json())
+   100→    } catch (e) {
+   101→      console.error(e)
+   102→      toast({ title: 'Error', description: 'No se pudieron cargar los datos', variant: 'destructive' })
+   103→    } finally {
+   104→      setLoading(false)
+   105→    }
+   106→  }, [])
+   107→
+   108→  useEffect(() => { fetchData() }, [fetchData])
+   109→
+   110→  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+   111→    try {
+   112→      const file = e.target.files?.[0]
+   113→      if (!file) return
+   114→      if (file.size > 2 * 1024 * 1024) {
+   115→        toast({ title: 'Archivo muy grande', description: 'Máximo 2MB por foto', variant: 'destructive' })
+   116→        return
+   117→      }
+   118→      const reader = new FileReader()
+   119→      reader.onloadend = () => {
+   120→        try {
+   121→          const base64 = reader.result as string
+   122→          if (base64) setForm(prev => ({ ...prev, fotoObservaciones: base64 }))
+   123→        } catch { /* ignore reader errors */ }
+   124→      }
+   125→      reader.onerror = () => { toast({ title: 'Error', description: 'No se pudo leer la imagen', variant: 'destructive' }) }
+   126→      reader.readAsDataURL(file)
+   127→    } catch { /* ignore */ }
+   128→  }
+   129→
+   130→  const handleSubmit = async () => {
+   131→    if (!form.operador || !form.maquina || !form.piezaPrograma || !form.pedidoVenta || !form.actividad) {
+   132→      toast({ title: 'Campos requeridos', description: 'Complete al menos: Operador, Máquina, Pieza, PV y Actividad', variant: 'destructive' })
+   133→      return
+   134→    }
+   135→    setSubmitting(true)
+   136→    try {
+   137→      const body = { ...form, fecha: form.fecha ? new Date(form.fecha).toISOString() : new Date().toISOString() }
+   138→      let res: Response
+   139→
+   140→      if (editingId) {
+   141→        res = await fetch(`/api/bitacora/${editingId}`, {
+   142→          method: 'PUT',
+   143→          headers: { 'Content-Type': 'application/json' },
+   144→          body: JSON.stringify(body),
+   145→        })
+   146→      } else {
+   147→        res = await fetch('/api/bitacora', {
+   148→          method: 'POST',
+   149→          headers: { 'Content-Type': 'application/json' },
+   150→          body: JSON.stringify(body),
+   151→        })
+   152→      }
+   153→
+   154→      if (res.ok) {
+   155→        toast({ title: editingId ? 'Registro actualizado' : 'Registro guardado', description: editingId ? 'Se actualizó exitosamente' : 'Se guardó exitosamente en la bitácora' })
+   156→        setDialogOpen(false)
+   157→        setEditingId(null)
+   158→        setForm(emptyForm)
+   159→        fetchData()
+   160→      } else {
+   161→        toast({ title: 'Error', description: 'No se pudo guardar', variant: 'destructive' })
+   162→      }
+   163→    } catch {
+   164→      toast({ title: 'Error', description: 'Error de conexión', variant: 'destructive' })
+   165→    } finally {
+   166→      setSubmitting(false)
+   167→    }
+   168→  }
+   169→
+   170→  const handleEdit = (record: BitacoraRecord) => {
+   171→    setEditingId(record.id)
+   172→    setForm({
+   173→      fecha: new Date(record.fecha).toISOString().split('T')[0],
+   174→      operador: record.operador, maquina: record.maquina, piezaPrograma: record.piezaPrograma,
+   175→      pedidoVenta: record.pedidoVenta, actividad: record.actividad,
+   176→      piezasAProducir: record.piezasAProducir, piezasProducidas: record.piezasProducidas,
+   177→      piezasRechazadas: record.piezasRechazadas, piezasRetrabajadas: record.piezasRetrabajadas,
+   178→      setupMin: record.setupMin, programacionMin: record.programacionMin,
+   179→      corridaMaquinaMin: record.corridaMaquinaMin, cambioPiezaMin: record.cambioPiezaMin,
+   180→      retrabajoMin: record.retrabajoMin, motivoParo: record.motivoParo,
+   181→      tiempoMuertoMin: record.tiempoMuertoMin, observaciones: record.observaciones,
+   182→      fotoObservaciones: record.fotoObservaciones || '',
+   183→    })
+   184→    setDialogOpen(true)
+   185→  }
+   186→
+   187→  const handleDelete = async () => {
+   188→    if (!deletingId) return
+   189→    try {
+   190→      const res = await fetch(`/api/bitacora/${deletingId}`, { method: 'DELETE' })
+   191→      if (res.ok) {
+   192→        toast({ title: 'Registro eliminado', description: 'Se eliminó correctamente' })
+   193→        fetchData()
+   194→      } else {
+   195→        toast({ title: 'Error', description: 'No se pudo eliminar', variant: 'destructive' })
+   196→      }
+   197→    } catch {
+   198→      toast({ title: 'Error', description: 'Error de conexión', variant: 'destructive' })
+   199→    } finally {
+   200→      setDeleteDialogOpen(false)
+   201→      setDeletingId(null)
+   202→    }
+   203→  }
+   204→
+   205→  const openNewRecord = () => {
+   206→    setEditingId(null)
+   207→    setForm(emptyForm)
+   208→    setDialogOpen(true)
+   209→  }
+   210→
+   211→  const filteredRecords = records.filter(r => {
+   212→    if (filterOperador && !r.operador.toLowerCase().includes(filterOperador.toLowerCase())) return false
+   213→    if (filterMaquina && !r.maquina.toLowerCase().includes(filterMaquina.toLowerCase())) return false
+   214→    if (searchTerm && !Object.values(r).some(v => String(v).toLowerCase().includes(searchTerm.toLowerCase()))) return false
+   215→    return true
+   216→  })
+   217→
+   218→  const getEficienciaColor = (ef: number) => ef >= 0.9 ? 'text-emerald-600' : ef >= 0.75 ? 'text-amber-600' : 'text-red-600'
+   219→  const getEficienciaBg = (ef: number) => ef >= 0.9 ? 'bg-emerald-50 border-emerald-200' : ef >= 0.75 ? 'bg-amber-50 border-amber-200' : 'bg-red-50 border-red-200'
+   220→  const getScrapColor = (sc: number) => sc <= 0.01 ? 'text-emerald-600' : sc <= 0.03 ? 'text-amber-600' : 'text-red-600'
+   221→
+   222→  if (loading && !stats) {
+   223→    return (
+   224→      <div className="min-h-screen flex items-center justify-center">
+   225→        <div className="flex flex-col items-center gap-4">
+   226→          <RefreshCw className="h-8 w-8 animate-spin text-primary" />
+   227→          <p className="text-muted-foreground">Cargando datos de producción...</p>
+   228→        </div>
+   229→      </div>
+   230→    )
+   231→  }
+   232→
+   233→  return (
+   234→    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
+   235→      {/* Header */}
+   236→      <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
+   237→        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+   238→          <div className="flex items-center justify-between">
+   239→            <div className="flex items-center gap-3">
+   240→              <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center">
+   241→                <Activity className="h-6 w-6 text-white" />
+   242→              </div>
+   243→              <div>
+   244→                <h1 className="text-xl font-bold text-slate-900">Bitácora de Tiempos y Producción</h1>
+   245→                <p className="text-xs text-slate-500">Sistema de Monitoreo Manufacturing</p>
+   246→              </div>
+   247→            </div>
+   248→            <div className="flex items-center gap-2">
+   249→              <Button variant="outline" size="sm" onClick={fetchData} className="gap-1">
+   250→                <RefreshCw className="h-4 w-4" /> Actualizar
+   251→              </Button>
+   252→              <Button size="sm" className="gap-1 bg-emerald-600 hover:bg-emerald-700" onClick={openNewRecord}>
+   253→                <Plus className="h-4 w-4" /> Nuevo Registro
+   254→              </Button>
+   255→            </div>
+   256→          </div>
+   257→        </div>
+   258→      </header>
+   259→
+   260→      {/* Form Dialog */}
+   261→      <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) { setEditingId(null); setForm(emptyForm); } }}>
+   262→        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+   263→          <DialogHeader>
+   264→            <DialogTitle>{editingId ? 'Editar Registro' : 'Registrar en Bitácora'}</DialogTitle>
+   265→            <DialogDescription>{editingId ? 'Modifique los datos del registro' : 'Complete los datos del registro de producción'}</DialogDescription>
+   266→          </DialogHeader>
+   267→          <div className="grid grid-cols-2 gap-4 py-4">
+   268→            <div className="space-y-2">
+   269→              <Label>Fecha</Label>
+   270→              <Input type="date" value={form.fecha} onChange={e => setForm({...form, fecha: e.target.value})} />
+   271→            </div>
+   272→            <AutocompleteField label="Operador" value={form.operador} onChange={v => setForm({...form, operador: v})} suggestions={[...allOperadores, ...(lists?.operadores || [])]} placeholder="Nombre del operador" />
+   273→            <AutocompleteField label="Máquina" value={form.maquina} onChange={v => setForm({...form, maquina: v})} suggestions={[...allMaquinas, ...(lists?.maquinas || [])]} placeholder="Nombre de la máquina" />
+   274→            <AutocompleteField label="Pieza / Programa" value={form.piezaPrograma} onChange={v => setForm({...form, piezaPrograma: v})} suggestions={[...allPiezas, ...(lists?.piezas || [])]} placeholder="Nombre de la pieza" />
+   275→            <AutocompleteField label="Pedido de Venta" value={form.pedidoVenta} onChange={v => setForm({...form, pedidoVenta: v})} suggestions={[...allPVs, ...(lists?.pedidosVenta || [])]} placeholder="Ej: PV-2026-001" />
+   276→            <AutocompleteField label="Actividad" value={form.actividad} onChange={v => setForm({...form, actividad: v})} suggestions={[...allActividades, ...(lists?.actividades || [])]} placeholder="Tipo de actividad" />
+   277→            <div className="space-y-2">
+   278→              <Label>Piezas a Producir</Label>
+   279→              <Input type="number" value={form.piezasAProducir || ''} onChange={e => setForm({...form, piezasAProducir: Number(e.target.value)})} />
+   280→            </div>
+   281→            <div className="space-y-2">
+   282→              <Label>Piezas Producidas</Label>
+   283→              <Input type="number" value={form.piezasProducidas || ''} onChange={e => setForm({...form, piezasProducidas: Number(e.target.value)})} />
+   284→            </div>
+   285→            <div className="space-y-2">
+   286→              <Label>Piezas Rechazadas (Scrap)</Label>
+   287→              <Input type="number" value={form.piezasRechazadas || ''} onChange={e => setForm({...form, piezasRechazadas: Number(e.target.value)})} />
+   288→            </div>
+   289→            <div className="space-y-2">
+   290→              <Label>Piezas Retrabajadas</Label>
+   291→              <Input type="number" value={form.piezasRetrabajadas || ''} onChange={e => setForm({...form, piezasRetrabajadas: Number(e.target.value)})} />
+   292→            </div>
+   293→            <div className="space-y-2">
+   294→              <Label>Setup (min)</Label>
+   295→              <Input type="number" value={form.setupMin || ''} onChange={e => setForm({...form, setupMin: Number(e.target.value)})} />
+   296→            </div>
+   297→            <div className="space-y-2">
+   298→              <Label>Programación (min)</Label>
+   299→              <Input type="number" value={form.programacionMin || ''} onChange={e => setForm({...form, programacionMin: Number(e.target.value)})} />
+   300→            </div>
+   301→            <div className="space-y-2">
+   302→              <Label>Corrida en Máquina (min)</Label>
+   303→              <Input type="number" value={form.corridaMaquinaMin || ''} onChange={e => setForm({...form, corridaMaquinaMin: Number(e.target.value)})} />
+   304→            </div>
+   305→            <div className="space-y-2">
+   306→              <Label>Cambio de Pieza (min)</Label>
+   307→              <Input type="number" value={form.cambioPiezaMin || ''} onChange={e => setForm({...form, cambioPiezaMin: Number(e.target.value)})} />
+   308→            </div>
+   309→            <div className="space-y-2">
+   310→              <Label>Retrabajo (min)</Label>
+   311→              <Input type="number" value={form.retrabajoMin || ''} onChange={e => setForm({...form, retrabajoMin: Number(e.target.value)})} />
+   312→            </div>
+   313→            <AutocompleteField label="Motivo de Paro" value={form.motivoParo} onChange={v => setForm({...form, motivoParo: v})} suggestions={[...allMotivos, ...(lists?.motivosParo || [])]} placeholder="Ej: Sin Inconveniente" />
+   314→            <div className="space-y-2">
+   315→              <Label>Tiempo Muerto (min)</Label>
+   316→              <Input type="number" value={form.tiempoMuertoMin || ''} onChange={e => setForm({...form, tiempoMuertoMin: Number(e.target.value)})} />
+   317→            </div>
+   318→            <div className="col-span-2 space-y-2">
+   319→              <Label>Observaciones</Label>
+   320→              <Textarea value={form.observaciones} onChange={e => setForm({...form, observaciones: e.target.value})} placeholder="Observaciones adicionales..." />
+   321→            </div>
+   322→            <div className="col-span-2 space-y-2">
+   323→              <Label className="flex items-center gap-2"><Camera className="h-4 w-4" /> Foto en Observaciones <span className="text-muted-foreground font-normal">(opcional)</span></Label>
+   324→              <div className="flex items-center gap-3">
+   325→                <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
+   326→                <Button type="button" variant="outline" size="sm" className="gap-1" onClick={() => fileInputRef.current?.click()}>
+   327→                  <ImagePlus className="h-4 w-4" /> Seleccionar Foto
+   328→                </Button>
+   329→                {form.fotoObservaciones && (
+   330→                  <div className="relative group">
+   331→                    <img src={form.fotoObservaciones} alt="Preview" className="h-16 w-16 object-cover rounded border" />
+   332→                    <button
+   333→                      className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full h-5 w-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+   334→                      onClick={() => setForm({...form, fotoObservaciones: ''})}
+   335→                    >
+   336→                      <X className="h-3 w-3" />
+   337→                    </button>
+   338→                  </div>
+   339→                )}
+   340→                {form.fotoObservaciones && <span className="text-xs text-emerald-600">✓ Foto adjuntada</span>}
+   341→              </div>
+   342→            </div>
+   343→          </div>
+   344→          <DialogFooter>
+   345→            <Button variant="outline" onClick={() => { setDialogOpen(false); setEditingId(null); setForm(emptyForm); }}>Cancelar</Button>
+   346→            <Button onClick={handleSubmit} disabled={submitting} className="bg-emerald-600 hover:bg-emerald-700">
+   347→              {submitting ? 'Guardando...' : editingId ? 'Actualizar Registro' : 'Guardar Registro'}
+   348→            </Button>
+   349→          </DialogFooter>
+   350→        </DialogContent>
+   351→      </Dialog>
+   352→
+   353→      {/* Delete Confirmation Dialog */}
+   354→      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+   355→        <DialogContent className="max-w-sm">
+   356→          <DialogHeader>
+   357→            <DialogTitle className="flex items-center gap-2 text-red-600">
+   358→              <Trash2 className="h-5 w-5" /> Confirmar Eliminación
+   359→            </DialogTitle>
+   360→            <DialogDescription>
+   361→              ¿Está seguro de eliminar este registro? Esta acción no se puede deshacer.
+   362→            </DialogDescription>
+   363→          </DialogHeader>
+   364→          <DialogFooter>
+   365→            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>Cancelar</Button>
+   366→            <Button onClick={handleDelete} className="bg-red-600 hover:bg-red-700 gap-1">
+   367→              <Trash2 className="h-4 w-4" /> Eliminar
+   368→            </Button>
+   369→          </DialogFooter>
+   370→        </DialogContent>
+   371→      </Dialog>
+   372→
+   373→      {/* Photo Viewer Dialog */}
+   374→      <Dialog open={photoViewerOpen} onOpenChange={setPhotoViewerOpen}>
+   375→        <DialogContent className="max-w-2xl">
+   376→          <DialogHeader>
+   377→            <DialogTitle>Foto de Observaciones</DialogTitle>
+   378→          </DialogHeader>
+   379→          {viewingPhoto && (
+   380→            <div className="flex justify-center">
+   381→              <img src={viewingPhoto} alt="Foto observaciones" className="max-h-[60vh] object-contain rounded-lg border" />
+   382→            </div>
+   383→          )}
+   384→        </DialogContent>
+   385→      </Dialog>
+   386→
+   387→      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+   388→        {/* KPI Cards */}
+   389→        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+   390→          <Card className="border-l-4 border-l-emerald-500">
+   391→            <CardContent className="p-4">
+   392→              <div className="flex items-center justify-between">
+   393→                <div>
+   394→                  <p className="text-xs text-muted-foreground font-medium">Eficiencia Promedio</p>
+   395→                  <p className={`text-2xl font-bold ${getEficienciaColor(stats?.eficienciaPromedio || 0)}`}>
+   396→                    {((stats?.eficienciaPromedio || 0) * 100).toFixed(1)}%
+   397→                  </p>
+   398→                </div>
+   399→                <TrendingUp className="h-8 w-8 text-emerald-500 opacity-60" />
+   400→              </div>
+   401→              <Progress value={(stats?.eficienciaPromedio || 0) * 100} className="mt-2 h-1.5" />
+   402→            </CardContent>
+   403→          </Card>
+   404→          <Card className="border-l-4 border-l-teal-500">
+   405→            <CardContent className="p-4">
+   406→              <div className="flex items-center justify-between">
+   407→                <div>
+   408→                  <p className="text-xs text-muted-foreground font-medium">Piezas Producidas</p>
+   409→                  <p className="text-2xl font-bold text-teal-600">{stats?.totalPiezasProducidas || 0}</p>
+   410→                </div>
+   411→                <Package className="h-8 w-8 text-teal-500 opacity-60" />
+   412→              </div>
+   413→              <p className="text-xs text-muted-foreground mt-2">{stats?.piezasPendientesTotal || 0} pendientes</p>
+   414→            </CardContent>
+   415→          </Card>
+   416→          <Card className="border-l-4 border-l-amber-500">
+   417→            <CardContent className="p-4">
+   418→              <div className="flex items-center justify-between">
+   419→                <div>
+   420→                  <p className="text-xs text-muted-foreground font-medium">% Scrap Promedio</p>
+   421→                  <p className={`text-2xl font-bold ${getScrapColor(stats?.scrapPromedio || 0)}`}>
+   422→                    {((stats?.scrapPromedio || 0) * 100).toFixed(2)}%
+   423→                  </p>
+   424→                </div>
+   425→                <AlertTriangle className="h-8 w-8 text-amber-500 opacity-60" />
+   426→              </div>
+   427→              <p className="text-xs text-muted-foreground mt-2">{stats?.totalPiezasRechazadas || 0} piezas rechazadas</p>
+   428→            </CardContent>
+   429→          </Card>
+   430→          <Card className="border-l-4 border-l-red-500">
+   431→            <CardContent className="p-4">
+   432→              <div className="flex items-center justify-between">
+   433→                <div>
+   434→                  <p className="text-xs text-muted-foreground font-medium">Tiempo Muerto</p>
+   435→                  <p className="text-2xl font-bold text-red-600">{stats?.tiempoMuertoTotal || 0} min</p>
+   436→                </div>
+   437→                <Clock className="h-8 w-8 text-red-500 opacity-60" />
+   438→              </div>
+   439→              <p className="text-xs text-muted-foreground mt-2">{stats?.totalRegistros || 0} registros totales</p>
+   440→            </CardContent>
+   441→          </Card>
+   442→        </div>
+   443→
+   444→        {/* Charts Section */}
+   445→        <Tabs defaultValue="graficas" className="space-y-4">
+   446→          <TabsList className="grid w-full grid-cols-3">
+   447→            <TabsTrigger value="graficas" className="gap-1"><Activity className="h-4 w-4" /> Gráficas</TabsTrigger>
+   448→            <TabsTrigger value="bitacora" className="gap-1"><FileText className="h-4 w-4" /> Bitácora</TabsTrigger>
+   449→            <TabsTrigger value="detalles" className="gap-1"><Wrench className="h-4 w-4" /> Detalles</TabsTrigger>
+   450→          </TabsList>
+   451→
+   452→          <TabsContent value="graficas" className="space-y-4">
+   453→            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+   454→              <Card>
+   455→                <CardHeader className="pb-2"><CardTitle className="text-sm">Eficiencia por Máquina</CardTitle></CardHeader>
+   456→                <CardContent>
+   457→                  <ResponsiveContainer width="100%" height={250}>
+   458→                    <BarChart data={stats?.byMaquina || []}>
+   459→                      <CartesianGrid strokeDasharray="3 3" />
+   460→                      <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" height={60} />
+   461→                      <YAxis tick={{ fontSize: 10 }} domain={[0, 1]} tickFormatter={v => `${(v * 100).toFixed(0)}%`} />
+   462→                      <Tooltip formatter={(v: number) => `${(v * 100).toFixed(1)}%`} />
+   463→                      <Bar dataKey="eficiencia" name="Eficiencia" radius={[4, 4, 0, 0]}>
+   464→                        {(stats?.byMaquina || []).map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+   465→                      </Bar>
+   466→                    </BarChart>
+   467→                  </ResponsiveContainer>
+   468→                </CardContent>
+   469→              </Card>
+   470→              <Card>
+   471→                <CardHeader className="pb-2"><CardTitle className="text-sm">Producción por Operador</CardTitle></CardHeader>
+   472→                <CardContent>
+   473→                  <ResponsiveContainer width="100%" height={250}>
+   474→                    <BarChart data={stats?.byOperador || []}>
+   475→                      <CartesianGrid strokeDasharray="3 3" />
+   476→                      <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" height={60} />
+   477→                      <YAxis tick={{ fontSize: 10 }} />
+   478→                      <Tooltip />
+   479→                      <Bar dataKey="piezas" name="Piezas" fill="#10b981" radius={[4, 4, 0, 0]} />
+   480→                    </BarChart>
+   481→                  </ResponsiveContainer>
+   482→                </CardContent>
+   483→              </Card>
+   484→              <Card>
+   485→                <CardHeader className="pb-2"><CardTitle className="text-sm">Tendencia de Eficiencia</CardTitle></CardHeader>
+   486→                <CardContent>
+   487→                  <ResponsiveContainer width="100%" height={250}>
+   488→                    <AreaChart data={stats?.eficienciaTrend || []}>
+   489→                      <CartesianGrid strokeDasharray="3 3" />
+   490→                      <XAxis dataKey="fecha" tick={{ fontSize: 10 }} />
+   491→                      <YAxis tick={{ fontSize: 10 }} domain={[0, 1]} tickFormatter={v => `${(v * 100).toFixed(0)}%`} />
+   492→                      <Tooltip formatter={(v: number) => `${(v * 100).toFixed(1)}%`} />
+   493→                      <Area type="monotone" dataKey="eficiencia" name="Eficiencia" stroke="#10b981" fill="#10b98133" />
+   494→                    </AreaChart>
+   495→                  </ResponsiveContainer>
+   496→                </CardContent>
+   497→              </Card>
+   498→              <Card>
+   499→                <CardHeader className="pb-2"><CardTitle className="text-sm">Distribución de Eficiencia por Día</CardTitle></CardHeader>
+   500→                <CardContent>
+   501→                  <ResponsiveContainer width="100%" height={250}>
+   502→                    <PieChart>
+   503→                      <Pie data={stats?.byDia?.map(d => ({ name: d.dia, value: d.eficiencia })) || []} cx="50%" cy="50%" outerRadius={80} dataKey="value" label={({ name, value }) => `${name}: ${(value * 100).toFixed(0)}%`}>
+   504→                        {(stats?.byDia || []).map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+   505→                      </Pie>
+   506→                      <Tooltip formatter={(v: number) => `${(v * 100).toFixed(1)}%`} />
+   507→                    </PieChart>
+   508→                  </ResponsiveContainer>
+   509→                </CardContent>
+   510→              </Card>
+   511→            </div>
+   512→          </TabsContent>
+   513→
+   514→          <TabsContent value="bitacora" className="space-y-4">
+   515→            {/* Filters */}
+   516→            <Card>
+   517→              <CardContent className="p-4">
+   518→                <div className="flex flex-col sm:flex-row gap-3 items-end">
+   519→                  <div className="flex-1 space-y-1">
+   520→                    <Label className="text-xs">Buscar</Label>
+   521→                    <div className="relative">
+   522→                      <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+   523→                      <Input placeholder="Buscar en registros..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-8" />
+   524→                    </div>
+   525→                  </div>
+   526→                  <div className="space-y-1">
+   527→                    <Label className="text-xs">Operador</Label>
+   528→                    <Input placeholder="Filtrar operador..." value={filterOperador} onChange={e => setFilterOperador(e.target.value)} className="w-44" />
+   529→                  </div>
+   530→                  <div className="space-y-1">
+   531→                    <Label className="text-xs">Máquina</Label>
+   532→                    <Input placeholder="Filtrar máquina..." value={filterMaquina} onChange={e => setFilterMaquina(e.target.value)} className="w-44" />
+   533→                  </div>
+   534→                </div>
+   535→              </CardContent>
+   536→            </Card>
+   537→
+   538→            {/* Data Table */}
+   539→            <Card>
+   540→              <CardContent className="p-0">
+   541→                <div className="overflow-x-auto">
+   542→                  <Table>
+   543→                    <TableHeader>
+   544→                      <TableRow className="bg-slate-50">
+   545→                        <TableHead className="text-xs">Fecha</TableHead>
+   546→                        <TableHead className="text-xs">Operador</TableHead>
+   547→                        <TableHead className="text-xs">Máquina</TableHead>
+   548→                        <TableHead className="text-xs">Pieza</TableHead>
+   549→                        <TableHead className="text-xs text-center">Producidas</TableHead>
+   550→                        <TableHead className="text-xs text-center">Buenas</TableHead>
+   551→                        <TableHead className="text-xs text-center">Scrap</TableHead>
+   552→                        <TableHead className="text-xs text-center">Eficiencia</TableHead>
+   553→                        <TableHead className="text-xs text-center">Pzs/Hora</TableHead>
+   554→                        <TableHead className="text-xs">Motivo Paro</TableHead>
+   555→                        <TableHead className="text-xs text-center">T. Total</TableHead>
+   556→                        <TableHead className="text-xs text-center">Foto</TableHead>
+   557→                        <TableHead className="text-xs text-center">Acciones</TableHead>
+   558→                      </TableRow>
+   559→                    </TableHeader>
+   560→                    <TableBody>
+   561→                      {filteredRecords.length === 0 ? (
+   562→                        <TableRow>
+   563→                          <TableCell colSpan={13} className="text-center py-8 text-muted-foreground">
+   564→                            No se encontraron registros
+   565→                          </TableCell>
+   566→                        </TableRow>
+   567→                      ) : filteredRecords.map(r => (
+   568→                        <TableRow key={r.id} className="hover:bg-slate-50/50">
+   569→                          <TableCell className="text-xs whitespace-nowrap">
+   570→                            {new Date(r.fecha).toLocaleDateString('es-MX')}
+   571→                          </TableCell>
+   572→                          <TableCell className="text-xs font-medium">{r.operador}</TableCell>
+   573→                          <TableCell className="text-xs">{r.maquina}</TableCell>
+   574→                          <TableCell className="text-xs max-w-32 truncate">{r.piezaPrograma}</TableCell>
+   575→                          <TableCell className="text-xs text-center">{r.piezasProducidas}</TableCell>
+   576→                          <TableCell className="text-xs text-center text-emerald-600 font-medium">{r.piezasBuenas}</TableCell>
+   577→                          <TableCell className="text-xs text-center">
+   578→                            {r.piezasRechazadas > 0 ? (
+   579→                              <Badge variant="destructive" className="text-[10px] px-1">{r.piezasRechazadas}</Badge>
+   580→                            ) : <span className="text-emerald-500">0</span>}
+   581→                          </TableCell>
+   582→                          <TableCell className="text-xs text-center">
+   583→                            <Badge variant="outline" className={`${getEficienciaBg(r.eficiencia)} text-[10px]`}>
+   584→                              {(r.eficiencia * 100).toFixed(1)}%
+   585→                            </Badge>
+   586→                          </TableCell>
+   587→                          <TableCell className="text-xs text-center">{r.piezasHoraReal.toFixed(1)}</TableCell>
+   588→                          <TableCell className="text-xs max-w-32 truncate">
+   589→                            {r.motivoParo === 'Sin Inconveniente' ? (
+   590→                              <Badge variant="outline" className="text-[10px] border-emerald-300 text-emerald-600">
+   591→                                <CheckCircle2 className="h-3 w-3 mr-1" /> OK
+   592→                              </Badge>
+   593→                            ) : (
+   594→                              <Badge variant="outline" className="text-[10px] border-amber-300 text-amber-600">
+   595→                                <AlertTriangle className="h-3 w-3 mr-1" /> {r.motivoParo}
+   596→                              </Badge>
+   597→                            )}
+   598→                          </TableCell>
+   599→                          <TableCell className="text-xs text-center font-medium">{r.tiempoTotalMin} min</TableCell>
+   600→                          <TableCell className="text-xs text-center">
+   601→                            {r.fotoObservaciones ? (
+   602→                              <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => { setViewingPhoto(r.fotoObservaciones!); setPhotoViewerOpen(true); }}>
+   603→                                <Eye className="h-4 w-4 text-emerald-600" />
+   604→                              </Button>
+   605→                            ) : (
+   606→                              <span className="text-muted-foreground">—</span>
+   607→                            )}
+   608→                          </TableCell>
+   609→                          <TableCell className="text-xs text-center">
+   610→                            <div className="flex items-center justify-center gap-1">
+   611→                              <Button variant="ghost" size="sm" className="h-6 w-6 p-0 hover:text-emerald-600" onClick={() => handleEdit(r)}>
+   612→                                <Pencil className="h-3.5 w-3.5" />
+   613→                              </Button>
+   614→                              <Button variant="ghost" size="sm" className="h-6 w-6 p-0 hover:text-red-600" onClick={() => { setDeletingId(r.id); setDeleteDialogOpen(true); }}>
+   615→                                <Trash2 className="h-3.5 w-3.5" />
+   616→                              </Button>
+   617→                            </div>
+   618→                          </TableCell>
+   619→                        </TableRow>
+   620→                      ))}
+   621→                    </TableBody>
+   622→                  </Table>
+   623→                </div>
+   624→              </CardContent>
+   625→            </Card>
+   626→          </TabsContent>
+   627→
+   628→          <TabsContent value="detalles" className="space-y-4">
+   629→            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+   630→              <Card>
+   631→                <CardHeader>
+   632→                  <CardTitle className="text-sm flex items-center gap-2"><Users className="h-4 w-4" /> Rendimiento por Operador</CardTitle>
+   633→                </CardHeader>
+   634→                <CardContent className="space-y-3">
+   635→                  {(stats?.byOperador || []).sort((a, b) => b.eficiencia - a.eficiencia).map(op => (
+   636→                    <div key={op.name} className="space-y-1">
+   637→                      <div className="flex items-center justify-between text-sm">
+   638→                        <span className="font-medium">{op.name}</span>
+   639→                        <span className={getEficienciaColor(op.eficiencia)}>{(op.eficiencia * 100).toFixed(1)}%</span>
+   640→                      </div>
+   641→                      <Progress value={op.eficiencia * 100} className="h-2" />
+   642→                      <p className="text-xs text-muted-foreground">{op.piezas} piezas producidas</p>
+   643→                    </div>
+   644→                  ))}
+   645→                </CardContent>
+   646→              </Card>
+   647→              <Card>
+   648→                <CardHeader>
+   649→                  <CardTitle className="text-sm flex items-center gap-2"><Wrench className="h-4 w-4" /> Rendimiento por Máquina</CardTitle>
+   650→                </CardHeader>
+   651→                <CardContent className="space-y-3">
+   652→                  {(stats?.byMaquina || []).sort((a, b) => b.eficiencia - a.eficiencia).map(m => (
+   653→                    <div key={m.name} className="space-y-1">
+   654→                      <div className="flex items-center justify-between text-sm">
+   655→                        <span className="font-medium">{m.name}</span>
+   656→                        <span className={getEficienciaColor(m.eficiencia)}>{(m.eficiencia * 100).toFixed(1)}%</span>
+   657→                      </div>
+   658→                      <Progress value={m.eficiencia * 100} className="h-2" />
+   659→                      <p className="text-xs text-muted-foreground">{m.piezas} piezas producidas</p>
+   660→                    </div>
+   661→                  ))}
+   662→                </CardContent>
+   663→              </Card>
+   664→              <Card className="md:col-span-2">
+   665→                <CardHeader>
+   666→                  <CardTitle className="text-sm flex items-center gap-2"><Timer className="h-4 w-4" /> Resumen de Tiempos y Paros</CardTitle>
+   667→                </CardHeader>
+   668→                <CardContent>
+   669→                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+   670→                    {Object.entries(filteredRecords.reduce((acc, r) => {
+   671→                      if (!acc[r.motivoParo]) acc[r.motivoParo] = { count: 0, tiempo: 0 }
+   672→                      acc[r.motivoParo].count++
+   673→                      acc[r.motivoParo].tiempo += r.tiempoMuertoMin
+   674→                      return acc
+   675→                    }, {} as Record<string, { count: number; tiempo: number }>)).map(([motivo, data]) => (
+   676→                      <div key={motivo} className="text-center p-3 rounded-lg bg-slate-50 border">
+   677→                        <p className="text-xs font-medium text-slate-700">{motivo}</p>
+   678→                        <p className="text-lg font-bold text-slate-900">{data.count}</p>
+   679→                        <p className="text-xs text-muted-foreground">{data.tiempo} min muerto</p>
+   680→                      </div>
+   681→                    ))}
+   682→                  </div>
+   683→                </CardContent>
+   684→              </Card>
+   685→            </div>
+   686→          </TabsContent>
+   687→        </Tabs>
+   688→      </main>
+   689→
+   690→      {/* Footer */}
+   691→      <footer className="border-t bg-white/80 mt-auto">
+   692→        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
+   693→          <p className="text-xs text-center text-muted-foreground">
+   694→            Bitácora de Tiempos y Producción &copy; {new Date().getFullYear()} — Sistema de Monitoreo Manufacturing
+   695→          </p>
+   696→        </div>
+   697→      </footer>
+   698→    </div>
+   699→  )
+   700→}
+   701→
