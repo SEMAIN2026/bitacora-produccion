@@ -13,3 +13,5 @@ download/README.md
 examples/
 tests/
 mini-services/
+.vercel
+.env*
