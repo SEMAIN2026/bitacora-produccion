@@ -43,7 +43,7 @@ function computeSuggestions(value: string, suggestions: string[]) {
   const exact = suggestions.some(s => s.toLowerCase().trim() === lowerVal)
   const startsWith = suggestions.filter(s => s.toLowerCase().startsWith(lowerVal) && s.toLowerCase() !== lowerVal)
   const contains = suggestions.filter(s => !s.toLowerCase().startsWith(lowerVal) && s.toLowerCase().includes(lowerVal) && s.toLowerCase() !== lowerVal)
-  return { filteredSuggestions: [...startsWith, ...contains].slice(0, 8), exactMatch }
+  return { filteredSuggestions: [...startsWith, ...contains].slice(0, 8), exactMatch: exact }
 }
 
 export function AutocompleteField({ label, value, onChange, suggestions, placeholder }: AutocompleteFieldProps) {
