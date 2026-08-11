@@ -260,23 +260,23 @@ export default function Home() {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
       {/* Header */}
       <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 sm:py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center">
-                <Activity className="h-6 w-6 text-white" />
+            <div className="flex items-center gap-2 sm:gap-3">
+              <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center">
+                <Activity className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
               </div>
               <div>
-                <h1 className="text-xl font-bold text-slate-900">Bitácora de Tiempos y Producción</h1>
-                <p className="text-xs text-slate-500">Sistema de Monitoreo Manufacturing</p>
+                <h1 className="text-sm sm:text-xl font-bold text-slate-900 leading-tight">Bitácora de Tiempos</h1>
+                <p className="text-[10px] sm:text-xs text-slate-500 hidden sm:block">Sistema de Monitoreo Manufacturing</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={fetchData} className="gap-1">
-                <RefreshCw className="h-4 w-4" /> Actualizar
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <Button variant="outline" size="sm" onClick={fetchData} className="gap-1 h-8 text-xs sm:text-sm">
+                <RefreshCw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Actualizar</span>
               </Button>
-              <Button size="sm" className="gap-1 bg-emerald-600 hover:bg-emerald-700" onClick={openNewRecord}>
-                <Plus className="h-4 w-4" /> Nuevo Registro
+              <Button size="sm" className="gap-1 bg-emerald-600 hover:bg-emerald-700 h-8 text-xs sm:text-sm" onClick={openNewRecord}>
+                <Plus className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Nuevo </span>Registro
               </Button>
             </div>
           </div>
@@ -285,12 +285,12 @@ export default function Home() {
 
       {/* Form Dialog */}
       <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) { setEditingId(null); setForm(emptyForm); } }}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl w-[95vw] sm:w-auto max-h-[95vh] overflow-y-auto p-3 sm:p-6">
           <DialogHeader>
             <DialogTitle>{editingId ? 'Editar Registro' : 'Registrar en Bitácora'}</DialogTitle>
             <DialogDescription>{editingId ? 'Modifique los datos del registro' : 'Complete los datos del registro de producción'}</DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-4 py-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 py-2 sm:py-4">
             <div className="space-y-2">
               <Label>Fecha</Label>
               <Input type="date" value={form.fecha} onChange={e => setForm({...form, fecha: e.target.value})} />
@@ -341,12 +341,12 @@ export default function Home() {
               <Label>Tiempo Muerto (min)</Label>
               <Input type="number" value={form.tiempoMuertoMin || ''} onChange={e => setForm({...form, tiempoMuertoMin: Number(e.target.value)})} />
             </div>
-            <div className="col-span-2 space-y-2">
-              <Label>Observaciones</Label>
+            <div className="col-span-1 sm:col-span-2 space-y-2">
+              <Label className="text-xs sm:text-sm">Observaciones</Label>
               <Textarea value={form.observaciones} onChange={e => setForm({...form, observaciones: e.target.value})} placeholder="Observaciones adicionales..." />
             </div>
-            <div className="col-span-2 space-y-2">
-              <Label className="flex items-center gap-2"><Camera className="h-4 w-4" /> Foto en Observaciones <span className="text-muted-foreground font-normal">(opcional)</span></Label>
+            <div className="col-span-1 sm:col-span-2 space-y-2">
+              <Label className="flex items-center gap-2 text-xs sm:text-sm"><Camera className="h-4 w-4" /> Foto <span className="hidden sm:inline">en Observaciones</span> <span className="text-muted-foreground font-normal">(opcional)</span></Label>
               <div className="flex items-center gap-3 flex-wrap">
                 <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
                 <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhotoUpload} />
@@ -416,10 +416,10 @@ export default function Home() {
 
       {/* Detail Modal */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl w-[95vw] sm:w-auto max-h-[95vh] overflow-y-auto p-3 sm:p-6">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Info className="h-5 w-5 text-emerald-600" /> Detalle de Partida
+            <DialogTitle className="flex items-center gap-2 text-sm sm:text-base">
+              <Info className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-600" /> Detalle de Partida
             </DialogTitle>
             <DialogDescription>
               Información completa del registro de producción
@@ -633,81 +633,81 @@ export default function Home() {
         </DialogContent>
       </Dialog>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-6 space-y-4 sm:space-y-6">
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4">
           <Card className="border-l-4 border-l-emerald-500">
-            <CardContent className="p-4">
+            <CardContent className="p-2 sm:p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-muted-foreground font-medium">Eficiencia Promedio</p>
-                  <p className={`text-2xl font-bold ${getEficienciaColor(stats?.eficienciaPromedio || 0)}`}>
+                  <p className="text-[10px] sm:text-xs text-muted-foreground font-medium">Eficiencia Promedio</p>
+                  <p className={`text-lg sm:text-2xl font-bold ${getEficienciaColor(stats?.eficienciaPromedio || 0)}`}>
                     {((stats?.eficienciaPromedio || 0) * 100).toFixed(1)}%
                   </p>
                 </div>
-                <TrendingUp className="h-8 w-8 text-emerald-500 opacity-60" />
+                <TrendingUp className="h-6 w-6 sm:h-8 sm:w-8 text-emerald-500 opacity-60" />
               </div>
-              <Progress value={(stats?.eficienciaPromedio || 0) * 100} className="mt-2 h-1.5" />
+              <Progress value={(stats?.eficienciaPromedio || 0) * 100} className="mt-1 sm:mt-2 h-1 sm:h-1.5" />
             </CardContent>
           </Card>
           <Card className="border-l-4 border-l-teal-500">
-            <CardContent className="p-4">
+            <CardContent className="p-2 sm:p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-muted-foreground font-medium">Piezas Producidas</p>
-                  <p className="text-2xl font-bold text-teal-600">{stats?.totalPiezasProducidas || 0}</p>
+                  <p className="text-[10px] sm:text-xs text-muted-foreground font-medium">Piezas Producidas</p>
+                  <p className="text-lg sm:text-2xl font-bold text-teal-600">{stats?.totalPiezasProducidas || 0}</p>
                 </div>
-                <Package className="h-8 w-8 text-teal-500 opacity-60" />
+                <Package className="h-6 w-6 sm:h-8 sm:w-8 text-teal-500 opacity-60" />
               </div>
-              <p className="text-xs text-muted-foreground mt-2">{stats?.piezasPendientesTotal || 0} pendientes</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground mt-1 sm:mt-2">{stats?.piezasPendientesTotal || 0} pendientes</p>
             </CardContent>
           </Card>
           <Card className="border-l-4 border-l-amber-500">
-            <CardContent className="p-4">
+            <CardContent className="p-2 sm:p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-muted-foreground font-medium">% Scrap Promedio</p>
-                  <p className={`text-2xl font-bold ${getScrapColor(stats?.scrapPromedio || 0)}`}>
+                  <p className="text-[10px] sm:text-xs text-muted-foreground font-medium">% Scrap Promedio</p>
+                  <p className={`text-lg sm:text-2xl font-bold ${getScrapColor(stats?.scrapPromedio || 0)}`}>
                     {((stats?.scrapPromedio || 0) * 100).toFixed(2)}%
                   </p>
                 </div>
-                <AlertTriangle className="h-8 w-8 text-amber-500 opacity-60" />
+                <AlertTriangle className="h-6 w-6 sm:h-8 sm:w-8 text-amber-500 opacity-60" />
               </div>
-              <p className="text-xs text-muted-foreground mt-2">{stats?.totalPiezasRechazadas || 0} piezas rechazadas</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground mt-1 sm:mt-2">{stats?.totalPiezasRechazadas || 0} rechazadas</p>
             </CardContent>
           </Card>
           <Card className="border-l-4 border-l-red-500">
-            <CardContent className="p-4">
+            <CardContent className="p-2 sm:p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-muted-foreground font-medium">Tiempo Muerto</p>
-                  <p className="text-2xl font-bold text-red-600">{stats?.tiempoMuertoTotal || 0} min</p>
+                  <p className="text-[10px] sm:text-xs text-muted-foreground font-medium">Tiempo Muerto</p>
+                  <p className="text-lg sm:text-2xl font-bold text-red-600">{stats?.tiempoMuertoTotal || 0}<span className="text-xs sm:text-sm"> min</span></p>
                 </div>
-                <Clock className="h-8 w-8 text-red-500 opacity-60" />
+                <Clock className="h-6 w-6 sm:h-8 sm:w-8 text-red-500 opacity-60" />
               </div>
-              <p className="text-xs text-muted-foreground mt-2">{stats?.totalRegistros || 0} registros totales</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground mt-1 sm:mt-2">{stats?.totalRegistros || 0} registros</p>
             </CardContent>
           </Card>
         </div>
 
         {/* Charts Section */}
-        <Tabs defaultValue="graficas" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="graficas" className="gap-1"><Activity className="h-4 w-4" /> Gráficas</TabsTrigger>
-            <TabsTrigger value="bitacora" className="gap-1"><FileText className="h-4 w-4" /> Bitácora</TabsTrigger>
-            <TabsTrigger value="detalles" className="gap-1"><Wrench className="h-4 w-4" /> Detalles</TabsTrigger>
+        <Tabs defaultValue="bitacora" className="space-y-3 sm:space-y-4">
+          <TabsList className="grid w-full grid-cols-3 h-9 sm:h-10">
+            <TabsTrigger value="graficas" className="gap-1 text-[11px] sm:text-sm"><Activity className="h-3 w-3 sm:h-4 sm:w-4" /> <span className="hidden sm:inline">Gráficas</span><span className="sm:hidden">Graf.</span></TabsTrigger>
+            <TabsTrigger value="bitacora" className="gap-1 text-[11px] sm:text-sm"><FileText className="h-3 w-3 sm:h-4 sm:w-4" /> Bitácora</TabsTrigger>
+            <TabsTrigger value="detalles" className="gap-1 text-[11px] sm:text-sm"><Wrench className="h-3 w-3 sm:h-4 sm:w-4" /> <span className="hidden sm:inline">Detalles</span><span className="sm:hidden">Det.</span></TabsTrigger>
           </TabsList>
 
-          <TabsContent value="graficas" className="space-y-4">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <TabsContent value="graficas" className="space-y-3 sm:space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
               <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-sm">Eficiencia por Máquina</CardTitle></CardHeader>
-                <CardContent>
-                  <ResponsiveContainer width="100%" height={250}>
+                <CardHeader className="pb-2 p-3 sm:p-6"><CardTitle className="text-xs sm:text-sm">Eficiencia por Máquina</CardTitle></CardHeader>
+                <CardContent className="p-2 sm:p-6">
+                  <ResponsiveContainer width="100%" height={200}>
                     <BarChart data={stats?.byMaquina || []}>
                       <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" height={60} />
-                      <YAxis tick={{ fontSize: 10 }} domain={[0, 1]} tickFormatter={v => `${(v * 100).toFixed(0)}%`} />
+                      <XAxis dataKey="name" tick={{ fontSize: 9 }} angle={-20} textAnchor="end" height={50} />
+                      <YAxis tick={{ fontSize: 9 }} domain={[0, 1]} tickFormatter={v => `${(v * 100).toFixed(0)}%`} />
                       <Tooltip formatter={(v: number) => `${(v * 100).toFixed(1)}%`} />
                       <Bar dataKey="eficiencia" name="Eficiencia" radius={[4, 4, 0, 0]}>
                         {(stats?.byMaquina || []).map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
@@ -717,13 +717,13 @@ export default function Home() {
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-sm">Producción por Operador</CardTitle></CardHeader>
-                <CardContent>
-                  <ResponsiveContainer width="100%" height={250}>
+                <CardHeader className="pb-2 p-3 sm:p-6"><CardTitle className="text-xs sm:text-sm">Producción por Operador</CardTitle></CardHeader>
+                <CardContent className="p-2 sm:p-6">
+                  <ResponsiveContainer width="100%" height={200}>
                     <BarChart data={stats?.byOperador || []}>
                       <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" height={60} />
-                      <YAxis tick={{ fontSize: 10 }} />
+                      <XAxis dataKey="name" tick={{ fontSize: 9 }} angle={-20} textAnchor="end" height={50} />
+                      <YAxis tick={{ fontSize: 9 }} />
                       <Tooltip />
                       <Bar dataKey="piezas" name="Piezas" fill="#10b981" radius={[4, 4, 0, 0]} />
                     </BarChart>
@@ -731,13 +731,13 @@ export default function Home() {
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-sm">Tendencia de Eficiencia</CardTitle></CardHeader>
-                <CardContent>
-                  <ResponsiveContainer width="100%" height={250}>
+                <CardHeader className="pb-2 p-3 sm:p-6"><CardTitle className="text-xs sm:text-sm">Tendencia de Eficiencia</CardTitle></CardHeader>
+                <CardContent className="p-2 sm:p-6">
+                  <ResponsiveContainer width="100%" height={200}>
                     <AreaChart data={stats?.eficienciaTrend || []}>
                       <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="fecha" tick={{ fontSize: 10 }} />
-                      <YAxis tick={{ fontSize: 10 }} domain={[0, 1]} tickFormatter={v => `${(v * 100).toFixed(0)}%`} />
+                      <XAxis dataKey="fecha" tick={{ fontSize: 9 }} />
+                      <YAxis tick={{ fontSize: 9 }} domain={[0, 1]} tickFormatter={v => `${(v * 100).toFixed(0)}%`} />
                       <Tooltip formatter={(v: number) => `${(v * 100).toFixed(1)}%`} />
                       <Area type="monotone" dataKey="eficiencia" name="Eficiencia" stroke="#10b981" fill="#10b98133" />
                     </AreaChart>
@@ -745,11 +745,11 @@ export default function Home() {
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-sm">Distribución de Eficiencia por Día</CardTitle></CardHeader>
-                <CardContent>
-                  <ResponsiveContainer width="100%" height={250}>
+                <CardHeader className="pb-2 p-3 sm:p-6"><CardTitle className="text-xs sm:text-sm">Distribución de Eficiencia por Día</CardTitle></CardHeader>
+                <CardContent className="p-2 sm:p-6">
+                  <ResponsiveContainer width="100%" height={200}>
                     <PieChart>
-                      <Pie data={stats?.byDia?.map(d => ({ name: d.dia, value: d.eficiencia })) || []} cx="50%" cy="50%" outerRadius={80} dataKey="value" label={({ name, value }) => `${name}: ${(value * 100).toFixed(0)}%`}>
+                      <Pie data={stats?.byDia?.map(d => ({ name: d.dia, value: d.eficiencia })) || []} cx="50%" cy="50%" outerRadius={70} dataKey="value" label={({ name, value }) => `${name}: ${(value * 100).toFixed(0)}%`}>
                         {(stats?.byDia || []).map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                       </Pie>
                       <Tooltip formatter={(v: number) => `${(v * 100).toFixed(1)}%`} />
@@ -760,34 +760,72 @@ export default function Home() {
             </div>
           </TabsContent>
 
-          <TabsContent value="bitacora" className="space-y-4">
+          <TabsContent value="bitacora" className="space-y-3 sm:space-y-4">
             {/* Filters */}
             <Card>
-              <CardContent className="p-4">
-                <div className="flex flex-col sm:flex-row gap-3 items-end">
+              <CardContent className="p-2 sm:p-4">
+                <div className="flex flex-col gap-2 sm:gap-3">
                   <div className="flex-1 space-y-1">
-                    <Label className="text-xs">Buscar</Label>
+                    <Label className="text-[10px] sm:text-xs">Buscar</Label>
                     <div className="relative">
-                      <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <Input placeholder="Buscar en registros..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-8" />
+                      <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input placeholder="Buscar en registros..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-8 h-8 text-sm" />
                     </div>
                   </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Operador</Label>
-                    <Input placeholder="Filtrar operador..." value={filterOperador} onChange={e => setFilterOperador(e.target.value)} className="w-44" />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Máquina</Label>
-                    <Input placeholder="Filtrar máquina..." value={filterMaquina} onChange={e => setFilterMaquina(e.target.value)} className="w-44" />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <Label className="text-[10px] sm:text-xs">Operador</Label>
+                      <Input placeholder="Filtrar operador..." value={filterOperador} onChange={e => setFilterOperador(e.target.value)} className="h-8 text-sm" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[10px] sm:text-xs">Máquina</Label>
+                      <Input placeholder="Filtrar máquina..." value={filterMaquina} onChange={e => setFilterMaquina(e.target.value)} className="h-8 text-sm" />
+                    </div>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Data Table */}
+            {/* Data Table - Desktop / Cards - Mobile */}
             <Card>
               <CardContent className="p-0">
-                <div className="overflow-x-auto">
+                {/* Mobile: Card view */}
+                <div className="sm:hidden">
+                  {filteredRecords.length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground text-sm">No se encontraron registros</div>
+                  ) : filteredRecords.map(r => (
+                    <div key={r.id} className="border-b last:border-b-0 p-3 active:bg-emerald-50/50 cursor-pointer" onClick={() => openDetail(r)}>
+                      <div className="flex items-start justify-between mb-1">
+                        <div>
+                          <p className="text-xs font-bold text-slate-700">{r.operador}</p>
+                          <p className="text-[10px] text-muted-foreground">{r.maquina} • {r.piezaPrograma}</p>
+                        </div>
+                        <Badge variant="outline" className={`${getEficienciaBg(r.eficiencia)} text-[9px] px-1.5 py-0`}>
+                          {(r.eficiencia * 100).toFixed(0)}%
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-2 text-[10px] text-muted-foreground mt-1">
+                        <span>{new Date(r.fecha).toLocaleDateString('es-MX')}</span>
+                        <span>•</span>
+                        <span className="text-emerald-600 font-medium">{r.piezasBuenas} buenas</span>
+                        {r.piezasRechazadas > 0 && <span className="text-red-500 font-medium">{r.piezasRechazadas} scrap</span>}
+                        <span>•</span>
+                        <span>{r.tiempoTotalMin}min</span>
+                        {r.fotoObservaciones && <Eye className="h-3 w-3 text-emerald-500 ml-auto" />}
+                      </div>
+                      <div className="flex items-center gap-1 mt-2" onClick={e => e.stopPropagation()}>
+                        <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px] hover:text-emerald-600" onClick={() => handleEdit(r)}>
+                          <Pencil className="h-3 w-3 mr-1" /> Editar
+                        </Button>
+                        <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px] hover:text-red-600" onClick={() => { setDeletingId(r.id); setDeleteDialogOpen(true); }}>
+                          <Trash2 className="h-3 w-3 mr-1" /> Eliminar
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {/* Desktop: Table view */}
+                <div className="hidden sm:block overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-slate-50">
@@ -874,8 +912,8 @@ export default function Home() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="detalles" className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <TabsContent value="detalles" className="space-y-3 sm:space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
               <Card>
                 <CardHeader>
                   <CardTitle className="text-sm flex items-center gap-2"><Users className="h-4 w-4" /> Rendimiento por Operador</CardTitle>
@@ -938,9 +976,9 @@ export default function Home() {
 
       {/* Footer */}
       <footer className="border-t bg-white/80 mt-auto">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
-          <p className="text-xs text-center text-muted-foreground">
-            Bitácora de Tiempos y Producción &copy; {new Date().getFullYear()} — Sistema de Monitoreo Manufacturing
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 sm:py-3">
+          <p className="text-[10px] sm:text-xs text-center text-muted-foreground">
+            Bitácora de Tiempos y Producción &copy; {new Date().getFullYear()} — Manufacturing
           </p>
         </div>
       </footer>
