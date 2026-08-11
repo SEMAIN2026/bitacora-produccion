@@ -108,24 +108,33 @@ export default function Home() {
   useEffect(() => { fetchData() }, [fetchData])
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (file.size > 2 * 1024 * 1024) {
-      toast({ title: 'Archivo muy grande', description: 'Máximo 2MB por foto', variant: 'destructive' })
-      return
-    }
-    const reader = new FileReader()
-    reader.onloadend = () => {
-      const base64 = reader.result as string
-      setForm(prev => ({ ...prev, fotoObservaciones: base64 }))
-    }
-    reader.readAsDataURL(file)
+    try {
+      const file = e.target.files?.[0]
+      if (!file) return
+      if (file.size > 2 * 1024 * 1024) {
+        toast({ title: 'Archivo muy grande', description: 'Máximo 2MB por foto', variant: 'destructive' })
+        return
+      }
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        try {
+          const base64 = reader.result as string
+          if (base64) setForm(prev => ({ ...prev, fotoObservaciones: base64 }))
+        } catch { /* ignore reader errors */ }
+      }
+      reader.onerror = () => { toast({ title: 'Error', description: 'No se pudo leer la imagen', variant: 'destructive' }) }
+      reader.readAsDataURL(file)
+    } catch { /* ignore */ }
   }
 
   const handleSubmit = async () => {
+    if (!form.operador || !form.maquina || !form.piezaPrograma || !form.pedidoVenta || !form.actividad) {
+      toast({ title: 'Campos requeridos', description: 'Complete al menos: Operador, Máquina, Pieza, PV y Actividad', variant: 'destructive' })
+      return
+    }
     setSubmitting(true)
     try {
-      const body = { ...form, fecha: new Date(form.fecha).toISOString() }
+      const body = { ...form, fecha: form.fecha ? new Date(form.fecha).toISOString() : new Date().toISOString() }
       let res: Response
 
       if (editingId) {
@@ -311,7 +320,7 @@ export default function Home() {
               <Textarea value={form.observaciones} onChange={e => setForm({...form, observaciones: e.target.value})} placeholder="Observaciones adicionales..." />
             </div>
             <div className="col-span-2 space-y-2">
-              <Label className="flex items-center gap-2"><Camera className="h-4 w-4" /> Foto en Observaciones</Label>
+              <Label className="flex items-center gap-2"><Camera className="h-4 w-4" /> Foto en Observaciones <span className="text-muted-foreground font-normal">(opcional)</span></Label>
               <div className="flex items-center gap-3">
                 <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
                 <Button type="button" variant="outline" size="sm" className="gap-1" onClick={() => fileInputRef.current?.click()}>
