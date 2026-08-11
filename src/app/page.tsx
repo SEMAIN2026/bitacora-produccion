@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -8,11 +8,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
 import { toast } from '@/hooks/use-toast'
+import { AutocompleteField } from '@/components/autocomplete-field'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   LineChart, Line, PieChart, Pie, Cell, AreaChart, Area
@@ -20,10 +20,9 @@ import {
 import {
   TrendingUp, TrendingDown, Clock, AlertTriangle, Package, Users,
   Wrench, Timer, FileText, Plus, Filter, Search, Activity,
-  CheckCircle2, XCircle, RefreshCw
+  CheckCircle2, XCircle, RefreshCw, Pencil, Trash2, Camera, ImagePlus, X, Eye
 } from 'lucide-react'
 
-// Types
 interface BitacoraRecord {
   id: string; fecha: string; dia: string; operador: string; maquina: string;
   piezaPrograma: string; pedidoVenta: string; actividad: string; fotoMaquina: string;
@@ -34,6 +33,7 @@ interface BitacoraRecord {
   tiempoMuertoMin: number; tiempoTotalMin: number; tiempoIdealMin: number;
   diferenciaMin: number; eficiencia: number; piezasHoraReal: number;
   piezasHoraIdeal: number; porcentajeScrap: number; observaciones: string;
+  fotoObservaciones?: string;
 }
 
 interface Stats {
@@ -52,6 +52,15 @@ interface Lists {
 
 const COLORS = ['#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899']
 
+const emptyForm = {
+  fecha: new Date().toISOString().split('T')[0],
+  operador: '', maquina: '', piezaPrograma: '', pedidoVenta: '', actividad: '',
+  piezasAProducir: 0, piezasProducidas: 0, piezasRechazadas: 0, piezasRetrabajadas: 0,
+  setupMin: 0, programacionMin: 0, corridaMaquinaMin: 0, cambioPiezaMin: 0, retrabajoMin: 0,
+  motivoParo: 'Sin Inconveniente', tiempoMuertoMin: 0, observaciones: '',
+  fotoObservaciones: '',
+}
+
 export default function Home() {
   const [records, setRecords] = useState<BitacoraRecord[]>([])
   const [stats, setStats] = useState<Stats | null>(null)
@@ -61,16 +70,23 @@ export default function Home() {
   const [filterMaquina, setFilterMaquina] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [photoDialogOpen, setPhotoDialogOpen] = useState(false)
+  const [photoViewerOpen, setPhotoViewerOpen] = useState(false)
+  const [viewingPhoto, setViewingPhoto] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [form, setForm] = useState(emptyForm)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
-  // Form state
-  const [form, setForm] = useState({
-    fecha: new Date().toISOString().split('T')[0],
-    operador: '', maquina: '', piezaPrograma: '', pedidoVenta: '', actividad: '',
-    piezasAProducir: 0, piezasProducidas: 0, piezasRechazadas: 0, piezasRetrabajadas: 0,
-    setupMin: 0, programacionMin: 0, corridaMaquinaMin: 0, cambioPiezaMin: 0, retrabajoMin: 0,
-    motivoParo: 'Sin Inconveniente', tiempoMuertoMin: 0, observaciones: '',
-  })
+  // Collect all unique values from records for autocomplete
+  const allOperadores = [...new Set(records.map(r => r.operador).filter(Boolean))]
+  const allMaquinas = [...new Set(records.map(r => r.maquina).filter(Boolean))]
+  const allPiezas = [...new Set(records.map(r => r.piezaPrograma).filter(Boolean))]
+  const allPVs = [...new Set(records.map(r => r.pedidoVenta).filter(Boolean))]
+  const allActividades = [...new Set(records.map(r => r.actividad).filter(Boolean))]
+  const allMotivos = [...new Set(records.map(r => r.motivoParo).filter(Boolean))]
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -91,27 +107,49 @@ export default function Home() {
 
   useEffect(() => { fetchData() }, [fetchData])
 
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.size > 2 * 1024 * 1024) {
+      toast({ title: 'Archivo muy grande', description: 'Máximo 2MB por foto', variant: 'destructive' })
+      return
+    }
+    const reader = new FileReader()
+    reader.onloadend = () => {
+      const base64 = reader.result as string
+      setForm(prev => ({ ...prev, fotoObservaciones: base64 }))
+    }
+    reader.readAsDataURL(file)
+  }
+
   const handleSubmit = async () => {
     setSubmitting(true)
     try {
-      const res = await fetch('/api/bitacora', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, fecha: new Date(form.fecha).toISOString() }),
-      })
-      if (res.ok) {
-        toast({ title: 'Registro guardado', description: 'El registro se guardó exitosamente en la bitácora' })
-        setDialogOpen(false)
-        setForm({
-          fecha: new Date().toISOString().split('T')[0], operador: '', maquina: '',
-          piezaPrograma: '', pedidoVenta: '', actividad: '',
-          piezasAProducir: 0, piezasProducidas: 0, piezasRechazadas: 0, piezasRetrabajadas: 0,
-          setupMin: 0, programacionMin: 0, corridaMaquinaMin: 0, cambioPiezaMin: 0, retrabajoMin: 0,
-          motivoParo: 'Sin Inconveniente', tiempoMuertoMin: 0, observaciones: '',
+      const body = { ...form, fecha: new Date(form.fecha).toISOString() }
+      let res: Response
+
+      if (editingId) {
+        res = await fetch(`/api/bitacora/${editingId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
         })
+      } else {
+        res = await fetch('/api/bitacora', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+      }
+
+      if (res.ok) {
+        toast({ title: editingId ? 'Registro actualizado' : 'Registro guardado', description: editingId ? 'Se actualizó exitosamente' : 'Se guardó exitosamente en la bitácora' })
+        setDialogOpen(false)
+        setEditingId(null)
+        setForm(emptyForm)
         fetchData()
       } else {
-        toast({ title: 'Error', description: 'No se pudo guardar el registro', variant: 'destructive' })
+        toast({ title: 'Error', description: 'No se pudo guardar', variant: 'destructive' })
       }
     } catch {
       toast({ title: 'Error', description: 'Error de conexión', variant: 'destructive' })
@@ -120,7 +158,47 @@ export default function Home() {
     }
   }
 
-  // Filter records
+  const handleEdit = (record: BitacoraRecord) => {
+    setEditingId(record.id)
+    setForm({
+      fecha: new Date(record.fecha).toISOString().split('T')[0],
+      operador: record.operador, maquina: record.maquina, piezaPrograma: record.piezaPrograma,
+      pedidoVenta: record.pedidoVenta, actividad: record.actividad,
+      piezasAProducir: record.piezasAProducir, piezasProducidas: record.piezasProducidas,
+      piezasRechazadas: record.piezasRechazadas, piezasRetrabajadas: record.piezasRetrabajadas,
+      setupMin: record.setupMin, programacionMin: record.programacionMin,
+      corridaMaquinaMin: record.corridaMaquinaMin, cambioPiezaMin: record.cambioPiezaMin,
+      retrabajoMin: record.retrabajoMin, motivoParo: record.motivoParo,
+      tiempoMuertoMin: record.tiempoMuertoMin, observaciones: record.observaciones,
+      fotoObservaciones: record.fotoObservaciones || '',
+    })
+    setDialogOpen(true)
+  }
+
+  const handleDelete = async () => {
+    if (!deletingId) return
+    try {
+      const res = await fetch(`/api/bitacora/${deletingId}`, { method: 'DELETE' })
+      if (res.ok) {
+        toast({ title: 'Registro eliminado', description: 'Se eliminó correctamente' })
+        fetchData()
+      } else {
+        toast({ title: 'Error', description: 'No se pudo eliminar', variant: 'destructive' })
+      }
+    } catch {
+      toast({ title: 'Error', description: 'Error de conexión', variant: 'destructive' })
+    } finally {
+      setDeleteDialogOpen(false)
+      setDeletingId(null)
+    }
+  }
+
+  const openNewRecord = () => {
+    setEditingId(null)
+    setForm(emptyForm)
+    setDialogOpen(true)
+  }
+
   const filteredRecords = records.filter(r => {
     if (filterOperador && !r.operador.toLowerCase().includes(filterOperador.toLowerCase())) return false
     if (filterMaquina && !r.maquina.toLowerCase().includes(filterMaquina.toLowerCase())) return false
@@ -162,103 +240,140 @@ export default function Home() {
               <Button variant="outline" size="sm" onClick={fetchData} className="gap-1">
                 <RefreshCw className="h-4 w-4" /> Actualizar
               </Button>
-              <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button size="sm" className="gap-1 bg-emerald-600 hover:bg-emerald-700">
-                    <Plus className="h-4 w-4" /> Nuevo Registro
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                  <DialogHeader>
-                    <DialogTitle>Registrar en Bitácora</DialogTitle>
-                    <DialogDescription>Complete los datos del registro de producción</DialogDescription>
-                  </DialogHeader>
-                  <div className="grid grid-cols-2 gap-4 py-4">
-                    <div className="space-y-2">
-                      <Label>Fecha</Label>
-                      <Input type="date" value={form.fecha} onChange={e => setForm({...form, fecha: e.target.value})} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Operador</Label>
-                      <Input value={form.operador} onChange={e => setForm({...form, operador: e.target.value})} placeholder="Nombre del operador" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Máquina</Label>
-                      <Input value={form.maquina} onChange={e => setForm({...form, maquina: e.target.value})} placeholder="Nombre de la máquina" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Pieza / Programa</Label>
-                      <Input value={form.piezaPrograma} onChange={e => setForm({...form, piezaPrograma: e.target.value})} placeholder="Nombre de la pieza" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Pedido de Venta</Label>
-                      <Input value={form.pedidoVenta} onChange={e => setForm({...form, pedidoVenta: e.target.value})} placeholder="Ej: PV-2026-001" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Actividad</Label>
-                      <Input value={form.actividad} onChange={e => setForm({...form, actividad: e.target.value})} placeholder="Tipo de actividad" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Piezas a Producir</Label>
-                      <Input type="number" value={form.piezasAProducir || ''} onChange={e => setForm({...form, piezasAProducir: Number(e.target.value)})} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Piezas Producidas</Label>
-                      <Input type="number" value={form.piezasProducidas || ''} onChange={e => setForm({...form, piezasProducidas: Number(e.target.value)})} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Piezas Rechazadas (Scrap)</Label>
-                      <Input type="number" value={form.piezasRechazadas || ''} onChange={e => setForm({...form, piezasRechazadas: Number(e.target.value)})} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Piezas Retrabajadas</Label>
-                      <Input type="number" value={form.piezasRetrabajadas || ''} onChange={e => setForm({...form, piezasRetrabajadas: Number(e.target.value)})} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Setup (min)</Label>
-                      <Input type="number" value={form.setupMin || ''} onChange={e => setForm({...form, setupMin: Number(e.target.value)})} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Programación (min)</Label>
-                      <Input type="number" value={form.programacionMin || ''} onChange={e => setForm({...form, programacionMin: Number(e.target.value)})} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Corrida en Máquina (min)</Label>
-                      <Input type="number" value={form.corridaMaquinaMin || ''} onChange={e => setForm({...form, corridaMaquinaMin: Number(e.target.value)})} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Cambio de Pieza (min)</Label>
-                      <Input type="number" value={form.cambioPiezaMin || ''} onChange={e => setForm({...form, cambioPiezaMin: Number(e.target.value)})} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Retrabajo (min)</Label>
-                      <Input type="number" value={form.retrabajoMin || ''} onChange={e => setForm({...form, retrabajoMin: Number(e.target.value)})} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Motivo de Paro</Label>
-                      <Input value={form.motivoParo} onChange={e => setForm({...form, motivoParo: e.target.value})} placeholder="Ej: Sin Inconveniente" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Tiempo Muerto (min)</Label>
-                      <Input type="number" value={form.tiempoMuertoMin || ''} onChange={e => setForm({...form, tiempoMuertoMin: Number(e.target.value)})} />
-                    </div>
-                    <div className="col-span-2 space-y-2">
-                      <Label>Observaciones</Label>
-                      <Textarea value={form.observaciones} onChange={e => setForm({...form, observaciones: e.target.value})} placeholder="Observaciones adicionales..." />
-                    </div>
-                  </div>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button>
-                    <Button onClick={handleSubmit} disabled={submitting} className="bg-emerald-600 hover:bg-emerald-700">
-                      {submitting ? 'Guardando...' : 'Guardar Registro'}
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+              <Button size="sm" className="gap-1 bg-emerald-600 hover:bg-emerald-700" onClick={openNewRecord}>
+                <Plus className="h-4 w-4" /> Nuevo Registro
+              </Button>
             </div>
           </div>
         </div>
       </header>
+
+      {/* Form Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) { setEditingId(null); setForm(emptyForm); } }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingId ? 'Editar Registro' : 'Registrar en Bitácora'}</DialogTitle>
+            <DialogDescription>{editingId ? 'Modifique los datos del registro' : 'Complete los datos del registro de producción'}</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-4 py-4">
+            <div className="space-y-2">
+              <Label>Fecha</Label>
+              <Input type="date" value={form.fecha} onChange={e => setForm({...form, fecha: e.target.value})} />
+            </div>
+            <AutocompleteField label="Operador" value={form.operador} onChange={v => setForm({...form, operador: v})} suggestions={[...allOperadores, ...(lists?.operadores || [])]} placeholder="Nombre del operador" />
+            <AutocompleteField label="Máquina" value={form.maquina} onChange={v => setForm({...form, maquina: v})} suggestions={[...allMaquinas, ...(lists?.maquinas || [])]} placeholder="Nombre de la máquina" />
+            <AutocompleteField label="Pieza / Programa" value={form.piezaPrograma} onChange={v => setForm({...form, piezaPrograma: v})} suggestions={[...allPiezas, ...(lists?.piezas || [])]} placeholder="Nombre de la pieza" />
+            <AutocompleteField label="Pedido de Venta" value={form.pedidoVenta} onChange={v => setForm({...form, pedidoVenta: v})} suggestions={[...allPVs, ...(lists?.pedidosVenta || [])]} placeholder="Ej: PV-2026-001" />
+            <AutocompleteField label="Actividad" value={form.actividad} onChange={v => setForm({...form, actividad: v})} suggestions={[...allActividades, ...(lists?.actividades || [])]} placeholder="Tipo de actividad" />
+            <div className="space-y-2">
+              <Label>Piezas a Producir</Label>
+              <Input type="number" value={form.piezasAProducir || ''} onChange={e => setForm({...form, piezasAProducir: Number(e.target.value)})} />
+            </div>
+            <div className="space-y-2">
+              <Label>Piezas Producidas</Label>
+              <Input type="number" value={form.piezasProducidas || ''} onChange={e => setForm({...form, piezasProducidas: Number(e.target.value)})} />
+            </div>
+            <div className="space-y-2">
+              <Label>Piezas Rechazadas (Scrap)</Label>
+              <Input type="number" value={form.piezasRechazadas || ''} onChange={e => setForm({...form, piezasRechazadas: Number(e.target.value)})} />
+            </div>
+            <div className="space-y-2">
+              <Label>Piezas Retrabajadas</Label>
+              <Input type="number" value={form.piezasRetrabajadas || ''} onChange={e => setForm({...form, piezasRetrabajadas: Number(e.target.value)})} />
+            </div>
+            <div className="space-y-2">
+              <Label>Setup (min)</Label>
+              <Input type="number" value={form.setupMin || ''} onChange={e => setForm({...form, setupMin: Number(e.target.value)})} />
+            </div>
+            <div className="space-y-2">
+              <Label>Programación (min)</Label>
+              <Input type="number" value={form.programacionMin || ''} onChange={e => setForm({...form, programacionMin: Number(e.target.value)})} />
+            </div>
+            <div className="space-y-2">
+              <Label>Corrida en Máquina (min)</Label>
+              <Input type="number" value={form.corridaMaquinaMin || ''} onChange={e => setForm({...form, corridaMaquinaMin: Number(e.target.value)})} />
+            </div>
+            <div className="space-y-2">
+              <Label>Cambio de Pieza (min)</Label>
+              <Input type="number" value={form.cambioPiezaMin || ''} onChange={e => setForm({...form, cambioPiezaMin: Number(e.target.value)})} />
+            </div>
+            <div className="space-y-2">
+              <Label>Retrabajo (min)</Label>
+              <Input type="number" value={form.retrabajoMin || ''} onChange={e => setForm({...form, retrabajoMin: Number(e.target.value)})} />
+            </div>
+            <AutocompleteField label="Motivo de Paro" value={form.motivoParo} onChange={v => setForm({...form, motivoParo: v})} suggestions={[...allMotivos, ...(lists?.motivosParo || [])]} placeholder="Ej: Sin Inconveniente" />
+            <div className="space-y-2">
+              <Label>Tiempo Muerto (min)</Label>
+              <Input type="number" value={form.tiempoMuertoMin || ''} onChange={e => setForm({...form, tiempoMuertoMin: Number(e.target.value)})} />
+            </div>
+            <div className="col-span-2 space-y-2">
+              <Label>Observaciones</Label>
+              <Textarea value={form.observaciones} onChange={e => setForm({...form, observaciones: e.target.value})} placeholder="Observaciones adicionales..." />
+            </div>
+            <div className="col-span-2 space-y-2">
+              <Label className="flex items-center gap-2"><Camera className="h-4 w-4" /> Foto en Observaciones</Label>
+              <div className="flex items-center gap-3">
+                <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
+                <Button type="button" variant="outline" size="sm" className="gap-1" onClick={() => fileInputRef.current?.click()}>
+                  <ImagePlus className="h-4 w-4" /> Seleccionar Foto
+                </Button>
+                {form.fotoObservaciones && (
+                  <div className="relative group">
+                    <img src={form.fotoObservaciones} alt="Preview" className="h-16 w-16 object-cover rounded border" />
+                    <button
+                      className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full h-5 w-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                      onClick={() => setForm({...form, fotoObservaciones: ''})}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
+                {form.fotoObservaciones && <span className="text-xs text-emerald-600">✓ Foto adjuntada</span>}
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setDialogOpen(false); setEditingId(null); setForm(emptyForm); }}>Cancelar</Button>
+            <Button onClick={handleSubmit} disabled={submitting} className="bg-emerald-600 hover:bg-emerald-700">
+              {submitting ? 'Guardando...' : editingId ? 'Actualizar Registro' : 'Guardar Registro'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-600">
+              <Trash2 className="h-5 w-5" /> Confirmar Eliminación
+            </DialogTitle>
+            <DialogDescription>
+              ¿Está seguro de eliminar este registro? Esta acción no se puede deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>Cancelar</Button>
+            <Button onClick={handleDelete} className="bg-red-600 hover:bg-red-700 gap-1">
+              <Trash2 className="h-4 w-4" /> Eliminar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Photo Viewer Dialog */}
+      <Dialog open={photoViewerOpen} onOpenChange={setPhotoViewerOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Foto de Observaciones</DialogTitle>
+          </DialogHeader>
+          {viewingPhoto && (
+            <div className="flex justify-center">
+              <img src={viewingPhoto} alt="Foto observaciones" className="max-h-[60vh] object-contain rounded-lg border" />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         {/* KPI Cards */}
@@ -277,7 +392,6 @@ export default function Home() {
               <Progress value={(stats?.eficienciaPromedio || 0) * 100} className="mt-2 h-1.5" />
             </CardContent>
           </Card>
-
           <Card className="border-l-4 border-l-teal-500">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
@@ -290,7 +404,6 @@ export default function Home() {
               <p className="text-xs text-muted-foreground mt-2">{stats?.piezasPendientesTotal || 0} pendientes</p>
             </CardContent>
           </Card>
-
           <Card className="border-l-4 border-l-amber-500">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
@@ -305,7 +418,6 @@ export default function Home() {
               <p className="text-xs text-muted-foreground mt-2">{stats?.totalPiezasRechazadas || 0} piezas rechazadas</p>
             </CardContent>
           </Card>
-
           <Card className="border-l-4 border-l-red-500">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
@@ -330,11 +442,8 @@ export default function Home() {
 
           <TabsContent value="graficas" className="space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {/* Efficiency by Machine */}
               <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">Eficiencia por Máquina</CardTitle>
-                </CardHeader>
+                <CardHeader className="pb-2"><CardTitle className="text-sm">Eficiencia por Máquina</CardTitle></CardHeader>
                 <CardContent>
                   <ResponsiveContainer width="100%" height={250}>
                     <BarChart data={stats?.byMaquina || []}>
@@ -349,12 +458,8 @@ export default function Home() {
                   </ResponsiveContainer>
                 </CardContent>
               </Card>
-
-              {/* Production by Operator */}
               <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">Producción por Operador</CardTitle>
-                </CardHeader>
+                <CardHeader className="pb-2"><CardTitle className="text-sm">Producción por Operador</CardTitle></CardHeader>
                 <CardContent>
                   <ResponsiveContainer width="100%" height={250}>
                     <BarChart data={stats?.byOperador || []}>
@@ -367,12 +472,8 @@ export default function Home() {
                   </ResponsiveContainer>
                 </CardContent>
               </Card>
-
-              {/* Efficiency Trend */}
               <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">Tendencia de Eficiencia</CardTitle>
-                </CardHeader>
+                <CardHeader className="pb-2"><CardTitle className="text-sm">Tendencia de Eficiencia</CardTitle></CardHeader>
                 <CardContent>
                   <ResponsiveContainer width="100%" height={250}>
                     <AreaChart data={stats?.eficienciaTrend || []}>
@@ -385,19 +486,12 @@ export default function Home() {
                   </ResponsiveContainer>
                 </CardContent>
               </Card>
-
-              {/* Scrap by Day Pie Chart */}
               <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">Distribución de Eficiencia por Día</CardTitle>
-                </CardHeader>
+                <CardHeader className="pb-2"><CardTitle className="text-sm">Distribución de Eficiencia por Día</CardTitle></CardHeader>
                 <CardContent>
                   <ResponsiveContainer width="100%" height={250}>
                     <PieChart>
-                      <Pie
-                        data={stats?.byDia?.map(d => ({ name: d.dia, value: d.eficiencia })) || []}
-                        cx="50%" cy="50%" outerRadius={80} dataKey="value" label={({ name, value }) => `${name}: ${(value * 100).toFixed(0)}%`}
-                      >
+                      <Pie data={stats?.byDia?.map(d => ({ name: d.dia, value: d.eficiencia })) || []} cx="50%" cy="50%" outerRadius={80} dataKey="value" label={({ name, value }) => `${name}: ${(value * 100).toFixed(0)}%`}>
                         {(stats?.byDia || []).map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                       </Pie>
                       <Tooltip formatter={(v: number) => `${(v * 100).toFixed(1)}%`} />
@@ -450,12 +544,14 @@ export default function Home() {
                         <TableHead className="text-xs text-center">Pzs/Hora</TableHead>
                         <TableHead className="text-xs">Motivo Paro</TableHead>
                         <TableHead className="text-xs text-center">T. Total</TableHead>
+                        <TableHead className="text-xs text-center">Foto</TableHead>
+                        <TableHead className="text-xs text-center">Acciones</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredRecords.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
+                          <TableCell colSpan={13} className="text-center py-8 text-muted-foreground">
                             No se encontraron registros
                           </TableCell>
                         </TableRow>
@@ -492,6 +588,25 @@ export default function Home() {
                             )}
                           </TableCell>
                           <TableCell className="text-xs text-center font-medium">{r.tiempoTotalMin} min</TableCell>
+                          <TableCell className="text-xs text-center">
+                            {r.fotoObservaciones ? (
+                              <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => { setViewingPhoto(r.fotoObservaciones!); setPhotoViewerOpen(true); }}>
+                                <Eye className="h-4 w-4 text-emerald-600" />
+                              </Button>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-xs text-center">
+                            <div className="flex items-center justify-center gap-1">
+                              <Button variant="ghost" size="sm" className="h-6 w-6 p-0 hover:text-emerald-600" onClick={() => handleEdit(r)}>
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button variant="ghost" size="sm" className="h-6 w-6 p-0 hover:text-red-600" onClick={() => { setDeletingId(r.id); setDeleteDialogOpen(true); }}>
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -503,15 +618,12 @@ export default function Home() {
 
           <TabsContent value="detalles" className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Operator Performance */}
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <Users className="h-4 w-4" /> Rendimiento por Operador
-                  </CardTitle>
+                  <CardTitle className="text-sm flex items-center gap-2"><Users className="h-4 w-4" /> Rendimiento por Operador</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  {(stats?.byOperador || []).sort((a, b) => b.eficiencia - a.eficiencia).map((op, i) => (
+                  {(stats?.byOperador || []).sort((a, b) => b.eficiencia - a.eficiencia).map(op => (
                     <div key={op.name} className="space-y-1">
                       <div className="flex items-center justify-between text-sm">
                         <span className="font-medium">{op.name}</span>
@@ -523,16 +635,12 @@ export default function Home() {
                   ))}
                 </CardContent>
               </Card>
-
-              {/* Machine Performance */}
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <Wrench className="h-4 w-4" /> Rendimiento por Máquina
-                  </CardTitle>
+                  <CardTitle className="text-sm flex items-center gap-2"><Wrench className="h-4 w-4" /> Rendimiento por Máquina</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  {(stats?.byMaquina || []).sort((a, b) => b.eficiencia - a.eficiencia).map((m, i) => (
+                  {(stats?.byMaquina || []).sort((a, b) => b.eficiencia - a.eficiencia).map(m => (
                     <div key={m.name} className="space-y-1">
                       <div className="flex items-center justify-between text-sm">
                         <span className="font-medium">{m.name}</span>
@@ -544,35 +652,24 @@ export default function Home() {
                   ))}
                 </CardContent>
               </Card>
-
-              {/* Stop Reasons Summary */}
               <Card className="md:col-span-2">
                 <CardHeader>
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <Timer className="h-4 w-4" /> Resumen de Tiempos y Paros
-                  </CardTitle>
+                  <CardTitle className="text-sm flex items-center gap-2"><Timer className="h-4 w-4" /> Resumen de Tiempos y Paros</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                    {filteredRecords.reduce((acc, r) => {
+                    {Object.entries(filteredRecords.reduce((acc, r) => {
                       if (!acc[r.motivoParo]) acc[r.motivoParo] = { count: 0, tiempo: 0 }
                       acc[r.motivoParo].count++
                       acc[r.motivoParo].tiempo += r.tiempoMuertoMin
                       return acc
-                    }, {} as Record<string, { count: number; tiempo: number }>) &&
-                      Object.entries(filteredRecords.reduce((acc, r) => {
-                        if (!acc[r.motivoParo]) acc[r.motivoParo] = { count: 0, tiempo: 0 }
-                        acc[r.motivoParo].count++
-                        acc[r.motivoParo].tiempo += r.tiempoMuertoMin
-                        return acc
-                      }, {} as Record<string, { count: number; tiempo: number }>)).map(([motivo, data]) => (
-                        <div key={motivo} className="text-center p-3 rounded-lg bg-slate-50 border">
-                          <p className="text-xs font-medium text-slate-700">{motivo}</p>
-                          <p className="text-lg font-bold text-slate-900">{data.count}</p>
-                          <p className="text-xs text-muted-foreground">{data.tiempo} min muerto</p>
-                        </div>
-                      ))
-                    }
+                    }, {} as Record<string, { count: number; tiempo: number }>)).map(([motivo, data]) => (
+                      <div key={motivo} className="text-center p-3 rounded-lg bg-slate-50 border">
+                        <p className="text-xs font-medium text-slate-700">{motivo}</p>
+                        <p className="text-lg font-bold text-slate-900">{data.count}</p>
+                        <p className="text-xs text-muted-foreground">{data.tiempo} min muerto</p>
+                      </div>
+                    ))}
                   </div>
                 </CardContent>
               </Card>

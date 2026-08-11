@@ -39,6 +39,7 @@ export async function GET() {
       piezasHoraIdeal: Number(row.piezasHoraIdeal),
       porcentajeScrap: Number(row.porcentajeScrap),
       observaciones: row.observaciones as string,
+      fotoObservaciones: (row.fotoObservaciones as string) || '',
     }))
 
     return NextResponse.json(records)
@@ -56,7 +57,6 @@ export async function POST(request: Request) {
     const id = crypto.randomUUID()
     const fecha = body.fecha || new Date().toISOString()
 
-    // Calculate derived fields
     const piezasBuenas = body.piezasProducidas - body.piezasRechazadas - body.piezasRetrabajadas
     const piezasPendientes = body.piezasAProducir - body.piezasProducidas
     const tiempoTotal = body.setupMin + body.programacionMin + body.corridaMaquinaMin + body.cambioPiezaMin + body.retrabajoMin + (body.tiempoMuertoMin || 0)
@@ -67,7 +67,6 @@ export async function POST(request: Request) {
     const piezasHoraIdeal = tiempoIdeal > 0 ? (body.piezasAProducir / tiempoIdeal) * 60 : 0
     const porcentajeScrap = body.piezasProducidas > 0 ? body.piezasRechazadas / body.piezasProducidas : 0
 
-    // Get day name from date
     const dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
     const dateObj = new Date(fecha)
     const dia = dias[dateObj.getDay()]
@@ -76,12 +75,14 @@ export async function POST(request: Request) {
       sql: `INSERT INTO Bitacora (id, fecha, dia, operador, maquina, piezaPrograma, pedidoVenta, actividad, fotoMaquina,
         piezasAProducir, piezasProducidas, piezasRechazadas, piezasRetrabajadas, piezasBuenas, piezasPendientes,
         setupMin, programacionMin, corridaMaquinaMin, cambioPiezaMin, retrabajoMin, motivoParo, tiempoMuertoMin,
-        tiempoTotalMin, tiempoIdealMin, diferenciaMin, eficiencia, piezasHoraReal, piezasHoraIdeal, porcentajeScrap, observaciones)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        tiempoTotalMin, tiempoIdealMin, diferenciaMin, eficiencia, piezasHoraReal, piezasHoraIdeal, porcentajeScrap,
+        observaciones, fotoObservaciones)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [id, fecha, dia, body.operador, body.maquina, body.piezaPrograma, body.pedidoVenta, body.actividad, body.fotoMaquina || 'N/A',
         body.piezasAProducir, body.piezasProducidas, body.piezasRechazadas, body.piezasRetrabajadas, piezasBuenas, piezasPendientes,
         body.setupMin, body.programacionMin, body.corridaMaquinaMin, body.cambioPiezaMin, body.retrabajoMin, body.motivoParo, body.tiempoMuertoMin || 0,
-        tiempoTotal, tiempoIdeal, diferencia, eficiencia, piezasHoraReal, piezasHoraIdeal, porcentajeScrap, body.observaciones || '']
+        tiempoTotal, tiempoIdeal, diferencia, eficiencia, piezasHoraReal, piezasHoraIdeal, porcentajeScrap, body.observaciones || '',
+        body.fotoObservaciones || '']
     })
 
     return NextResponse.json({ success: true, id })
